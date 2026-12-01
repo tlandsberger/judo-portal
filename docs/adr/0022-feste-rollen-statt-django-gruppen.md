@@ -20,9 +20,10 @@ Die Rechte im Portal sind von zwei Arten:
 
 ## Entscheidung
 
-- **Feste Rollen im Code:** `Role` in `portal/accounts/models.py` (Mitglied, Übungsleiter, Abteilungsleiter,
-  Administrator). Am Benutzer stehen sie als Liste im Feld `User.roles` (JSON); Einladungen tragen die Rollen ebenso
-  mit (`Invitation.roles`). Eltern sind keine Rolle, sondern verknüpfte Benutzer (ADR 0003).
+- **Feste Rollen im Code:** `Role` in `portal/accounts/models.py` (Übungsleiter, Abteilungsleiter, Administrator).
+  Am Benutzer stehen sie als Liste im Feld `User.roles` (JSON); Einladungen tragen die Rollen ebenso mit
+  (`Invitation.roles`). Mitglieder und Eltern sind keine Rolle, sondern verknüpfte Benutzer (ADR 0003). Die frühere
+  Rolle „Mitglied“ hatte keine Wirkung und ist entfallen; ob jemand Mitglied ist, zeigt die Verknüpfung „selbst“.
 - **Grobe Rechte** prüfen Views mit `role_required(...)` bzw. `user.has_role(...)` gegen benannte Tupel wie
   `MANAGE_USERS`, `MANAGE_MEMBERS` und `MANAGE_EVENTS`.
 - **Feine Rechte** stehen als Funktionen in den Services der Fachbereiche (`visible_members`, `can_self_edit`,

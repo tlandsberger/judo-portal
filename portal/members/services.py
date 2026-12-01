@@ -98,7 +98,7 @@ def link_kinds_for(member: Member) -> list[LinkKind]:
 
 @transaction.atomic
 def link(member: Member, user: User, kind: LinkKind | str, by: User | None = None) -> MemberLink:
-    """Verknüpft Benutzer und Mitglied. Wer sein eigenes Profil verknüpft, bekommt die Rolle Mitglied."""
+    """Verknüpft Benutzer und Mitglied."""
     kind = LinkKind(kind)
     if kind == LinkKind.SELF:
         if MemberLink.objects.filter(user=user, kind=LinkKind.SELF).exclude(member=member).exists():
@@ -106,8 +106,6 @@ def link(member: Member, user: User, kind: LinkKind | str, by: User | None = Non
         if member.links.filter(kind=LinkKind.SELF).exclude(user=user).exists():
             raise ValueError(f"{member.display_name} hat schon einen eigenen Zugang.")
     member_link, _ = MemberLink.objects.update_or_create(user=user, member=member, defaults={"kind": kind})
-    if kind == LinkKind.SELF and not user.has_role(Role.MEMBER):
-        user.set_roles([*user.roles, Role.MEMBER])
     audit.log(
         by,
         audit.Area.MEMBERS,

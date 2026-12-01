@@ -17,9 +17,8 @@ from django.utils import timezone
 
 
 class Role(models.TextChoices):
-    """Feste Rollen nach Vereinsfunktionen. Eltern sind keine Rolle, sondern verknüpfte Benutzer."""
+    """Feste Rollen nach Vereinsfunktionen. Mitglieder und Eltern sind keine Rolle, sondern verknüpfte Benutzer."""
 
-    MEMBER = "member", "Mitglied"
     TRAINER = "trainer", "Übungsleiter"
     DEPARTMENT_HEAD = "department_head", "Abteilungsleiter"
     ADMIN = "admin", "Administrator"

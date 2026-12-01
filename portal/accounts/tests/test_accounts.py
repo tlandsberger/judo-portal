@@ -2,6 +2,8 @@ from datetime import timedelta
 
 import pytest
 from django.core import mail
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 from django.utils import timezone
 
@@ -23,13 +25,13 @@ class TestRoles:
     def test_admin_role_grants_technical_admin(self) -> None:
         user = make_user("ada@example.org", Role.ADMIN)
         assert user.is_staff and user.is_superuser
-        user.set_roles([Role.MEMBER])
+        user.set_roles([Role.TRAINER])
         assert not user.is_staff and not user.is_superuser
 
     def test_roles_are_normalised_and_inactive_users_have_none(self) -> None:
-        user = make_user("tom@example.org", Role.TRAINER, Role.MEMBER)
-        assert user.roles == ["member", "trainer"]
-        assert user.role_labels == ["Mitglied", "Übungsleiter"]
+        user = make_user("tom@example.org", Role.DEPARTMENT_HEAD, Role.TRAINER)
+        assert user.roles == ["trainer", "department_head"]
+        assert user.role_labels == ["Übungsleiter", "Abteilungsleiter"]
         user.is_active = False
         assert not user.has_role(Role.TRAINER)
 
@@ -102,7 +104,7 @@ class TestInitialAdmin:
 
 class TestAccountManagement:
     def test_members_and_trainers_may_not_manage_accounts(self, client) -> None:
-        client.force_login(make_user("tom@example.org", Role.MEMBER, Role.TRAINER))
+        client.force_login(make_user("tom@example.org", Role.TRAINER))
         assert client.get(reverse("user_list")).status_code == 403
         assert client.get(reverse("invite")).status_code == 403
 
@@ -139,13 +141,13 @@ class TestAccountManagement:
     def test_admin_cannot_remove_own_admin_role_or_deactivate_self(self, client) -> None:
         admin = make_user("ada@example.org", Role.ADMIN)
         client.force_login(admin)
-        client.post(reverse("edit_user", args=[admin.pk]), {"roles": ["member"]})
+        client.post(reverse("edit_user", args=[admin.pk]), {"roles": ["trainer"]})
         client.post(reverse("toggle_active", args=[admin.pk]))
         admin.refresh_from_db()
         assert admin.has_role(Role.ADMIN) and admin.is_active
 
     def test_deactivated_account_is_logged_out(self, client) -> None:
-        user = make_user("mia@example.org", Role.MEMBER)
+        user = make_user("mia@example.org")
         client.force_login(user)
         User.objects.filter(pk=user.pk).update(is_active=False)
         assert client.get(reverse("home")).status_code == 302
@@ -195,7 +197,7 @@ class TestLogin:
         assert "Mit Passwort anmelden" in page
 
     def test_password_login(self, client) -> None:
-        make_user("mia@example.org", Role.MEMBER)
+        make_user("mia@example.org")
         response = client.post(
             reverse("account_login"), {"login": "mia@example.org", "password": "Sicher-12345!"}, follow=True
         )
@@ -214,7 +216,7 @@ def test_security_page_offers_add_or_manage_passkey(client) -> None:
     """Ohne Passkey: „Hinzufügen“; mit Passkey nur „Verwalten“."""
     from allauth.mfa.models import Authenticator
 
-    user = make_user("mia@example.org", Role.MEMBER)
+    user = make_user("mia@example.org")
     client.force_login(user)
     page = client.get(reverse("security")).content.decode()
     assert ">Hinzufügen<" in page and ">Verwalten<" not in page
@@ -225,7 +227,7 @@ def test_security_page_offers_add_or_manage_passkey(client) -> None:
 
 class TestName:
     def test_users_change_their_own_name(self, client) -> None:
-        user = make_user("mia@example.org", Role.MEMBER)
+        user = make_user("mia@example.org")
         client.force_login(user)
         response = client.post(
             reverse("security"), {"first_name": " Mia ", "last_name": "Muster", "phone": "0170 1"}, follow=True
@@ -238,7 +240,7 @@ class TestName:
 
     def test_user_management_changes_name_and_roles(self, client) -> None:
         client.force_login(make_user("alex@example.org", Role.DEPARTMENT_HEAD))
-        mia = make_user("mia@example.org", Role.MEMBER)
+        mia = make_user("mia@example.org")
         page = client.get(reverse("edit_user", args=[mia.pk])).content.decode()
         assert 'name="first_name"' in page and 'name="last_name"' in page
         client.post(
@@ -247,3 +249,20 @@ class TestName:
         mia.refresh_from_db()
         assert (mia.first_name, mia.last_name, mia.roles) == ("Mia", "Muster", ["trainer"])
         assert AuditEntry.objects.get(action="name").changes == {"Vorname": ["", "Mia"], "Nachname": ["", "Muster"]}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_migration_removes_member_role():
+    target = [("accounts", "0005_email_aendern")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(target)
+    apps = executor.loader.project_state(target).apps
+    old_user = apps.get_model("accounts", "User").objects.create(email="tom@example.org", roles=["member", "trainer"])
+    old_invitation = apps.get_model("accounts", "Invitation").objects.create(email="mia@example.org", roles=["member"])
+
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+
+    assert User.objects.get(pk=old_user.pk).roles == ["trainer"]
+    assert Invitation.objects.get(pk=old_invitation.pk).roles == []

@@ -53,8 +53,7 @@ Versandprotokoll nach 90 Tagen gelöscht; Mitglieder, Benutzer und Abrechnungen 
 - **Auf Wunsch:** „Mitglied löschen“ mit Bestätigungsseite, die nennt, was verschwindet.
 - **Was gelöscht wird:** Mitglied, Verknüpfungen, Teilnahmen, Abrechnungen mit Zeilen (`Claim.member` jetzt CASCADE;
   die Geschäftsstelle bewahrt die PDFs auf), Stundensätze, Protokolleinträge.
-- **Benutzer** ohne verbleibendes Mitglied und ohne Funktionsrolle (Übungsleiter, Abteilungsleitung, Admin; die Rolle
-  „Mitglied“ zählt nicht) werden mitgelöscht und per Mail informiert.
+- **Benutzer** ohne verbleibendes Mitglied und ohne Funktionsrolle (Übungsleiter, Abteilungsleitung, Admin) werden mitgelöscht und per Mail informiert.
 - Im Protokoll bleibt „Mitglied Nr. … gelöscht (Grund)“. Die Mitgliedsnummer ist im Portal danach nicht mehr
   auflösbar. Rechtlich ist sie nur pseudonym, da der Hauptverein sie zuordnen kann; als Nachweis der Löschung ist das
   vertretbar und verschwindet nach einem Jahr mit dem Protokoll.

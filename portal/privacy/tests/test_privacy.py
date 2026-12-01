@@ -76,8 +76,8 @@ def test_orphaned_parent_is_deleted_with_mail(parent, child, head, run_on_commit
     assert "gelöscht" in mail.outbox[0].subject
 
 
-def test_member_role_does_not_keep_user(head, run_on_commit):
-    user = make_user("ich@example.org", Role.MEMBER)
+def test_own_profile_alone_does_not_keep_user(head, run_on_commit):
+    user = make_user("ich@example.org")
     member = make_member("Ich", age=30)
     MemberLink.objects.create(user=user, member=member, kind=LinkKind.SELF)
     run_on_commit(services.delete_member, member, head, services.REASON_REQUEST)

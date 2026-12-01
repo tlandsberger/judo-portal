@@ -5,7 +5,7 @@ from django.core import mail
 from django.urls import reverse
 
 from portal.accounts import services as accounts
-from portal.accounts.models import Invitation, Role, User
+from portal.accounts.models import Invitation, User
 from portal.members import services
 from portal.members.models import LinkKind, MemberLink, PendingLink
 
@@ -47,7 +47,7 @@ def test_existing_user_is_linked_directly_and_notified(head, django_capture_on_c
     message = mail.outbox[0]
     assert message.to == ["eltern@example.org"]
     assert "Kim Muster" in message.subject and "/meine-daten/" in message.body
-    assert not parent.has_role(Role.MEMBER)  # Eltern bekommen keine Rolle
+    assert parent.roles == []  # Eltern bekommen keine Rolle
 
 
 def test_invitation_creates_link_on_accept(client, head, django_capture_on_commit_callbacks) -> None:
@@ -62,7 +62,7 @@ def test_invitation_creates_link_on_accept(client, head, django_capture_on_commi
     client.post(reverse("accept_invitation", args=[invitation.token]))
     user = User.objects.get(email="tim@example.org")
     assert MemberLink.objects.get(user=user, member=member).kind == LinkKind.SELF
-    assert user.has_role(Role.MEMBER)
+    assert user.roles == []  # das eigene Profil ist keine Rolle
     assert not PendingLink.objects.exists()
 
 

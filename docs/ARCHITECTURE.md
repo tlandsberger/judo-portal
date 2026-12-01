@@ -49,12 +49,12 @@ Texte von allauth (und anderen Paketen) in Du-Form und mit unseren Begriffen kom
 
 | Rolle | Zweck |
 |---|---|
-| Mitglied (`member`) | Grundrolle für Vereinsmitglieder mit eigenem Zugang |
 | Übungsleiter (`trainer`) | Übernimmt über das eigene Mitgliedsprofil Übungsleiter-Rollen (Trainer, Co-Trainer, Prüfer, Betreuer), teilt sich ein; sieht Teilnehmer nur bei eigenen Terminen (ADR 0012) |
 | Abteilungsleiter (`department_head`) | Verwaltet Benutzer (einladen, Rollen außer Administrator), Mitglieder, Zugänge, Veranstaltungen, Zielgruppen-Vorlagen, Arten und Rollen |
 | Administrator (`admin`) | Technische Rolle: alles, inkl. technischer Verwaltung (Django-Admin unter `/technik/`) |
 
-Eltern sind keine Rolle: Ihr Benutzer wird mit den Kindern verknüpft (bis zu deren 18. Geburtstag). Was ein Benutzer
+Mitglieder und Eltern sind keine Rolle: Ein Mitglied wird mit seinem eigenen Benutzer verknüpft („selbst“), Eltern
+mit den Kindern (bis zu deren 18. Geburtstag). Was ein Benutzer
 sieht, ergibt sich aus Rollen und Verknüpfungen; geprüft wird immer auf dem Server (`portal/members/services.py`). Feste Rollen statt Django-Gruppen: ADR 0022.
 Unter „Meine Daten“ pflegen Mitglieder und Eltern Kontakt- und Judo-Daten sowie Interessen selbst. Unter „Termine“
 sehen sie je Mitglied die passenden Termine (Zielgruppen) und melden an oder ab.

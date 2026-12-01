@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def anna() -> User:
-    user = make_user("anna@example.org", Role.MEMBER)
+    user = make_user("anna@example.org")
     EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
     member = make_member("Anna", age=30, email="anna@example.org")
     MemberLink.objects.create(user=user, member=member, kind=LinkKind.SELF)
