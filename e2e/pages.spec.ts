@@ -210,6 +210,10 @@ for (const scheme of ["light", "dark"] as const) {
     await page.locator("main td a.link").first().click();
     await expect(page.getByRole("region", { name: "Verknüpfte Mitglieder" })).toBeVisible();
     await expectNoA11yViolations(page);
+    // Bestätigungsseite zum Löschen (für den eigenen Benutzer mit Hinweis statt Knopf)
+    await page.goto(new URL("loeschen/", page.url()).toString());
+    await expect(page.getByRole("heading", { level: 1, name: /löschen$/ })).toBeVisible();
+    await expectNoA11yViolations(page);
     await context.close();
   });
 }

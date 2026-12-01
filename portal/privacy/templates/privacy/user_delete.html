@@ -1,0 +1,33 @@
+{% extends "layouts/page.html" %}
+{% block title %}Benutzer löschen{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{{ back }}{% endblock %}
+{% block back_label %}Zurück{% endblock %}
+{% block heading %}{{ target_user.display_name }} löschen{% endblock %}
+{% block intro %}{{ target_user.email }}{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  {% if blocked %}
+  <div role="alert" class="alert alert-soft alert-error"><i class="bi bi-exclamation-triangle text-lg" aria-hidden="true"></i><span>{{ blocked }}</span></div>
+  <div><a class="btn" href="{{ back }}">Zurück</a></div>
+  {% else %}
+  {% if nothing_left %}
+  <div role="note" class="alert"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ target_user.display_name }} hat kein Mitglied und keine Rolle mehr und sieht im Portal nichts. Soll der Benutzer gelöscht werden?</span></div>
+  {% endif %}
+  <p>Gelöscht wird der Benutzer mit Passwort, Passkeys, Geräten und Benachrichtigungen. {{ target_user.display_name }} kann sich danach nicht mehr anmelden und bekommt eine Mail, dass der Zugang gelöscht wurde.</p>
+  {% if links %}
+  <div role="note" class="alert"><i class="bi bi-info-circle" aria-hidden="true"></i>
+    <div>
+      <p>Diese Mitglieder bleiben erhalten, nur ohne diesen Zugang:</p>
+      <ul class="mt-1 list-disc pl-5">{% for link in links %}<li>{{ link.member.display_name }} ({{ link.get_kind_display }})</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    <input type="hidden" name="weiter" value="{{ back }}">
+    {{ form }}
+    <div class="action-bar"><button type="submit" class="btn btn-error"><i class="bi bi-person-x" aria-hidden="true"></i> Benutzer endgültig löschen</button><a class="btn" href="{{ back }}">{% if nothing_left %}Behalten{% else %}Abbrechen{% endif %}</a></div>
+  </form>
+  {% endif %}
+</div></div>
+{% endblock %}

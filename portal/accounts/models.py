@@ -55,6 +55,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField("Aktiv", default=True)
     is_staff = models.BooleanField("Zugang zur technischen Verwaltung", default=False)
     date_joined = models.DateTimeField("Angelegt am", default=timezone.now)
+    # Für das Aufräumen deaktivierter Benutzer ohne Mitglied und Rolle (ADR 0015)
+    deactivated_at = models.DateTimeField("Deaktiviert am", null=True, blank=True)
+    deletion_notice_sent_at = models.DateTimeField("Hinweis zur Löschung verschickt", null=True, blank=True)
 
     objects: ClassVar[UserManager] = UserManager()
 

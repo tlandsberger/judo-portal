@@ -71,6 +71,16 @@ def linked_members(user: User, viewer: Any) -> list[LinkedMember]:
     ]
 
 
+def has_access_left(user: User) -> bool:
+    """Ob der Benutzer noch etwas im Portal hat: ein Mitglied (auch vorgemerkt) oder eine Rolle."""
+    if any(role in Role.values for role in user.roles):
+        return True
+    return (
+        MemberLink.objects.filter(user=user).exists()
+        or PendingLink.objects.filter(invitation__user=user, invitation__accepted_at__isnull=True).exists()
+    )
+
+
 def visible_members(user: Any) -> QuerySet[Member]:
     """Alle Mitglieder, die der Benutzer sehen darf: Abteilungsleitung alle, sonst die eigenen."""
     if can_manage_members(user):

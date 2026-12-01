@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -278,6 +279,14 @@ def edit_user(request: HttpRequest, pk: int) -> HttpResponse:
                 changes={"Rollen": [", ".join(role_before), ", ".join(target_user.role_labels)]},
             )
         messages.success(request, f"{target_user.display_name} gespeichert.")
+        if (
+            role_before
+            and not target_user.roles
+            and target_user != actor
+            and not services.linked_members(target_user, viewer=actor)
+        ):
+            # Ohne Rolle und Mitglied sieht der Benutzer nichts mehr: gleich fragen, ob er gelöscht werden soll.
+            return redirect(f"{reverse('user_delete', args=[target_user.pk])}?weiter={reverse('user_list')}")
         return redirect("user_list")
     context = {
         "target_user": target_user,
@@ -312,8 +321,10 @@ def toggle_active(request: HttpRequest, pk: int) -> HttpResponse:
         messages.error(request, "Administratoren kann nur ein Administrator ändern.")
     else:
         target_user.is_active = not target_user.is_active
+        target_user.deactivated_at = None if target_user.is_active else timezone.now()
+        target_user.deletion_notice_sent_at = None
         # Deaktivierte Benutzer gelten sofort als abgemeldet: Django lässt inaktive Nutzer nicht mehr durch.
-        target_user.save(update_fields=["is_active"])
+        target_user.save(update_fields=["is_active", "deactivated_at", "deletion_notice_sent_at"])
         state = "aktiviert" if target_user.is_active else "deaktiviert"
         audit.log(actor, audit.Area.USERS, "active", f"{target_user.display_name} {state}", user=target_user)
         messages.success(request, f"{target_user.display_name} {state}.")

@@ -87,7 +87,7 @@ Geräteeinstellung oder Umschalter.
 - Der Assistent Uke nutzt ein lokales Sprachmodell; es sieht nur Ergebnisse von Werkzeugen, die mit den Rechten des
   Benutzers laufen. Ändern geht nur nach Bestätigung im Portal (ADR 0028).
 - Änderungsprotokoll (1 Jahr), Auskunft der eigenen Daten unter „Meine Daten“, Löschung 3 Monate nach Austritt oder
-  auf Wunsch (ADR 0015).
+  auf Wunsch, deaktivierte Benutzer ohne Mitglied und Rolle 3 Monate nach dem Deaktivieren (ADR 0015).
 
 ## Qualität und Wartung
 

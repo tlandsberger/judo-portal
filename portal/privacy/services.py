@@ -218,6 +218,83 @@ def delete_own_access(user: User) -> list[Member]:
     return kept
 
 
+REASON_MANUAL = "durch die Vereinsverwaltung"
+
+
+def check_user_deletion(user: User, by: User) -> None:
+    """Benutzer löschen dürfen Abteilungsleitung und Admin; den eigenen Zugang nur über „Meinen Zugang löschen“,
+    Administratoren nur ein Administrator."""
+    if user.pk == by.pk:
+        raise DeletionError("Deinen eigenen Zugang löschst du unter „Meine Anmeldung“.")
+    if Role.ADMIN in user.roles and not by.has_role(Role.ADMIN):
+        raise DeletionError("Administratoren kann nur ein Administrator löschen.")
+
+
+@transaction.atomic
+def delete_user_by(user: User, by: User) -> list[Member]:
+    """Benutzer von Hand löschen, mit Mail an ihn. Die verknüpften Mitglieder bleiben erhalten."""
+    check_user_deletion(user, by)
+    kept = [link.member for link in MemberLink.objects.filter(user=user).select_related("member")]
+    for member in kept:
+        audit.log(
+            by, audit.Area.MEMBERS, "unlink", f"Zugang {user.email} zu {member.display_name} gelöscht", member=member
+        )
+    delete_user(user, by, REASON_MANUAL)
+    return kept
+
+
+# Aufräumen: Deaktivierte Benutzer ohne Mitglied und Rolle werden nach DELETE_AFTER_MONTHS gelöscht, mit Hinweis
+# INACTIVE_NOTICE_MONTHS vorher.
+
+INACTIVE_NOTICE_MONTHS = 1
+REASON_INACTIVE = "deaktiviert und ohne Mitglied"
+
+
+def inactive_deletion_date(user: User) -> date | None:
+    """Tag, an dem ein deaktivierter Benutzer ohne Mitglied und Rolle gelöscht wird."""
+    if user.is_active or user.deactivated_at is None:
+        return None
+    return _add_months(timezone.localdate(user.deactivated_at), DELETE_AFTER_MONTHS)
+
+
+def _inactive_orphans() -> list[User]:
+    users = User.objects.filter(is_active=False, deactivated_at__isnull=False)
+    return [user for user in users if not members.has_access_left(user)]
+
+
+def send_inactive_notices(today: date | None = None) -> int:
+    """Einen Monat vor dem Löschen: den deaktivierten Benutzer informieren, einmal."""
+    today = today or timezone.localdate()
+    count = 0
+    for user in _inactive_orphans():
+        when = inactive_deletion_date(user)
+        if user.deletion_notice_sent_at or when is None or today < _add_months(when, -INACTIVE_NOTICE_MONTHS):
+            continue
+        _send(user, f"Dein Zugang wird am {when:%d.%m.%Y} gelöscht", "inactive_notice", {"when": when})
+        User.objects.filter(pk=user.pk).update(deletion_notice_sent_at=timezone.now())
+        audit.log(
+            None,
+            audit.Area.PRIVACY,
+            "inactive_notice",
+            f"Hinweis an {user.display_name}: Zugang wird am {when:%d.%m.%Y} gelöscht",
+            user=user,
+        )
+        count += 1
+    return count
+
+
+def delete_inactive_users(today: date | None = None) -> int:
+    """Deaktivierte Benutzer ohne Mitglied und Rolle nach der Frist löschen, nur wenn der Hinweis raus ist."""
+    today = today or timezone.localdate()
+    count = 0
+    for user in _inactive_orphans():
+        when = inactive_deletion_date(user)
+        if user.deletion_notice_sent_at and when is not None and when <= today:
+            delete_user(user, None, REASON_INACTIVE)
+            count += 1
+    return count
+
+
 REASON_LEFT = "nach Austritt"
 REASON_REQUEST = "auf Wunsch"
 
@@ -335,13 +412,16 @@ def release_adult_children(today: date | None = None) -> int:
 
 
 def run_daily(today: date | None = None) -> None:
-    """Nächtlich: Hinweise zum Austritt, Löschen nach der Frist, Verknüpfungen volljähriger Kinder."""
+    """Nächtlich: Hinweise zum Austritt, Löschen nach der Frist, Verknüpfungen volljähriger Kinder, Aufräumen
+    deaktivierter Benutzer."""
     today = today or timezone.localdate()
     send_deletion_notices(today)
     for member in due_for_deletion(today):
         delete_member(member, None, REASON_LEFT)
     send_adult_notices(today)
     release_adult_children(today)
+    send_inactive_notices(today)
+    delete_inactive_users(today)
 
 
 # Auskunft
@@ -471,6 +551,7 @@ def export_user(user: User) -> dict[str, Any]:
             "Rollen": user.role_labels,
             "Angelegt am": _value(user.date_joined),
             "Zuletzt angemeldet": _value(user.last_login),
+            "Deaktiviert am": _value(user.deactivated_at),
         },
         "Anmeldewege": {
             "Passwort": user.has_usable_password(),

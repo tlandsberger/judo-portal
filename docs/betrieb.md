@@ -144,6 +144,9 @@ Hintergründe in ADR 0015.
   Seite des Mitglieds **Datenauskunft (Art. 15 DSGVO)** herunterladen.
 - **Eigenen Zugang löschen:** unter **Meine Anmeldung → Meinen Zugang löschen**, z. B. wenn ein Kind volljährig ist.
   Die Mitglieder bleiben erhalten und lassen sich neu einladen. Der letzte Administrator kann sich nicht löschen.
+- **Benutzer löschen:** am Benutzer über **Weitere Aktionen → Benutzer löschen**. Die Mitglieder bleiben, der
+  Benutzer bekommt eine Mail. Deaktivierte Benutzer ohne Mitglied und Rolle löscht das Portal nach drei Monaten von
+  selbst, mit Hinweis einen Monat vorher.
 - **Löschanfrage:** auf der Seite des Mitglieds **Löschen**. Die Bestätigungsseite zeigt, was verschwindet und welche
   Zugänge mitgelöscht werden.
 - **Austritt:** Trag das Austrittsdatum ein (oder per CSV-Import). Am Austrittsdatum bekommen die Zugänge eine Mail,
@@ -153,6 +156,7 @@ Hintergründe in ADR 0015.
 | Was | Frist |
 |---|---|
 | Mitglieder mit allem | 3 Monate nach Austritt |
+| Deaktivierte Benutzer ohne Mitglied und Rolle | 3 Monate nach dem Deaktivieren, Hinweis einen Monat vorher |
 | Protokoll | 1 Jahr |
 | Gäste | 90 Tage nach dem letzten Termin, unbestätigte nach 24 Stunden |
 | Versandprotokoll | 90 Tage |

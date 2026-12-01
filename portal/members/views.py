@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from portal.accounts import services as accounts
@@ -116,6 +117,10 @@ def member_unlink(request: HttpRequest, pk: int, link_pk: int) -> HttpResponse:
     member_link = get_object_or_404(MemberLink, pk=link_pk, member_id=pk)
     services.unlink(member_link, by=request.user)  # type: ignore[arg-type]
     messages.success(request, f"Verknüpfung mit {member_link.user.display_name} gelöst.")
+    if not services.has_access_left(member_link.user) and request.user.has_role(*MANAGE_USERS):  # type: ignore[union-attr]
+        # Ohne Mitglied und Rolle sieht der Benutzer nichts mehr: gleich fragen, ob er gelöscht werden soll.
+        back = reverse("member_detail", args=[pk])
+        return redirect(f"{reverse('user_delete', args=[member_link.user.pk])}?weiter={back}")
     return redirect("member_detail", pk=pk)
 
 

@@ -10,10 +10,14 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from portal.accounts.models import User
+from portal.accounts.permissions import MANAGE_USERS, role_required
 from portal.core import audit
+from portal.members import services as members
 from portal.members.models import Member
 
 from . import pdf, services
@@ -95,6 +99,39 @@ def own_access_delete(request: HttpRequest) -> HttpResponse:
         return redirect("account_login")
     links = user.member_links.select_related("member")
     return render(request, "privacy/own_access_delete.html", {"form": form, "links": links, "blocked": blocked})
+
+
+@role_required(*MANAGE_USERS)
+def user_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    """Benutzer löschen, mit Bestätigung; auch als Rückfrage, wenn ihm nach Lösen oder Rollenentzug nichts bleibt
+    (``?weiter=`` ist die Seite, auf die „Behalten“ zurückführt)."""
+    target_user = get_object_or_404(User, pk=pk)
+    actor: User = request.user  # type: ignore[assignment]
+    back = request.POST.get("weiter") or request.GET.get("weiter") or ""
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=False):
+        back = ""
+    back = back or reverse("edit_user", args=[target_user.pk])
+    blocked = None
+    try:
+        services.check_user_deletion(target_user, actor)
+    except services.DeletionError as error:
+        blocked = str(error)
+    form = DeleteForm(request.POST or None)
+    if request.method == "POST" and not blocked and form.is_valid():
+        name = target_user.display_name
+        services.delete_user_by(target_user, actor)
+        messages.success(request, f"{name} ist gelöscht. Wir haben eine Bestätigung per Mail geschickt.")
+        stays = back != reverse("edit_user", args=[pk])
+        return redirect(back if stays else "user_list")
+    context = {
+        "target_user": target_user,
+        "form": form,
+        "blocked": blocked,
+        "back": back,
+        "links": target_user.member_links.select_related("member"),
+        "nothing_left": not members.has_access_left(target_user),
+    }
+    return render(request, "privacy/user_delete.html", context)
 
 
 @login_required

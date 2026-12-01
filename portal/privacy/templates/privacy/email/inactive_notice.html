@@ -1,0 +1,7 @@
+{% extends "email/base.html" %}
+{% block greeting %}{{ user.greeting }}{% endblock %}
+{% block content %}
+      <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">dein Zugang zum Vereinsportal ist seit dem {{ user.deactivated_at|date:"d.m.Y" }} deaktiviert und mit keinem Mitglied mehr verknüpft.</p>
+      <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">Am <strong>{{ when|date:"d.m.Y" }}</strong> löschen wir ihn deshalb mit deinen Anmeldewegen (Passwort, Passkeys), Geräten und Benachrichtigungen.</p>
+      <p style="margin:0;font-size:14px;color:#5c5c5c;line-height:1.5;">Brauchst du den Zugang noch? Dann gib uns bitte bis dahin kurz Bescheid.</p>
+{% endblock %}
