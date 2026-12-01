@@ -279,7 +279,12 @@ def edit_user(request: HttpRequest, pk: int) -> HttpResponse:
             )
         messages.success(request, f"{target_user.display_name} gespeichert.")
         return redirect("user_list")
-    context = {"target_user": target_user, "form": form, "set_up": services.has_login_method(target_user)}
+    context = {
+        "target_user": target_user,
+        "form": form,
+        "set_up": services.has_login_method(target_user),
+        "linked_members": services.linked_members(target_user, viewer=actor),
+    }
     context.update(_email_context(target_user, own=target_user == actor))
     return render(request, "accounts/edit_user.html", context)
 

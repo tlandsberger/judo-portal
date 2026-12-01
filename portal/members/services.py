@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from portal.accounts import services as accounts
 from portal.accounts.models import Invitation, Role, User
+from portal.accounts.signals import LinkedMember
 from portal.core import audit
 
 from .models import ADULT_AGE, OWN_ACCESS_AGE, LinkKind, Member, MemberLink, PendingLink
@@ -52,6 +53,22 @@ def guardians(member: Member) -> list[User]:
     """Eltern mit gültiger Verknüpfung (nur bis 18), z. B. als Notfallkontakt."""
     links = member.links.select_related("user").filter(user__is_active=True, kind=LinkKind.GUARDIAN)
     return [link.user for link in links if link.is_effective()]
+
+
+def linked_members(user: User, viewer: Any) -> list[LinkedMember]:
+    """Alle Verknüpfungen eines Benutzers für die Benutzeransicht, auch abgelaufene; Link nur, wenn ``viewer`` das
+    Mitglied sehen darf."""
+    links = MemberLink.objects.filter(user=user).select_related("member")
+    ordered = sorted(links, key=lambda link: (link.kind != LinkKind.SELF, link.member.birth_date, link.member.pk))
+    return [
+        LinkedMember(
+            name=link.member.display_name,
+            kind=link.get_kind_display(),
+            url=reverse("member_detail", args=[link.member.pk]) if can_view(viewer, link.member) else "",
+            note="" if link.is_effective() else "endet mit 18 – nicht mehr gültig",
+        )
+        for link in ordered
+    ]
 
 
 def visible_members(user: Any) -> QuerySet[Member]:

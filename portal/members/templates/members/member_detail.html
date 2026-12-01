@@ -28,7 +28,7 @@
       {% for member_link in links %}
       <li class="list-row items-center px-0">
         <div class="list-col-grow">
-          <div class="font-semibold">{{ member_link.user.display_name }}</div>
+          <div class="font-semibold">{% if can_manage_users %}<a class="link link-hover" href="{% url 'edit_user' member_link.user.pk %}">{{ member_link.user.display_name }}</a>{% else %}{{ member_link.user.display_name }}{% endif %}</div>
           <div class="text-sm text-base-content/70">{{ member_link.get_kind_display }} · {{ member_link.user.email }}{% if not member_link.is_effective %} · endet mit 18 – nicht mehr gültig{% endif %}</div>
         </div>
         <form method="post" action="{% url 'member_unlink' member.pk member_link.pk %}">{% csrf_token %}<button class="btn btn-outline btn-sm">Lösen</button></form>

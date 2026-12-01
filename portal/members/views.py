@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from portal.accounts import services as accounts
-from portal.accounts.permissions import role_required
+from portal.accounts.permissions import MANAGE_USERS, role_required
 from portal.core import audit, ordering
 
 from . import child_access, csv_import, services
@@ -54,6 +54,7 @@ def member_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "pending": member.pending_links.filter(invitation__accepted_at__isnull=True).select_related("invitation"),
         "access_form": AccessForm(kinds=kinds, member=member) if kinds else None,
         "changes": audit.entries(member_id=member.pk)[:10],
+        "can_manage_users": request.user.has_role(*MANAGE_USERS),  # type: ignore[union-attr]
     }
     return render(request, "members/member_detail.html", context)
 

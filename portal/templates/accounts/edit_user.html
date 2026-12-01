@@ -15,6 +15,26 @@
     <div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{% url 'user_list' %}">Abbrechen</a></div>
   </form>
 </div></div>
+<section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-mitglieder"><div class="card-body gap-4">
+  <div>
+    <h2 class="card-title" id="h-mitglieder">Verknüpfte Mitglieder</h2>
+    <p class="text-sm text-base-content/70">Mitglieder, die {{ target_user.display_name }} sieht. Verknüpfen und lösen geht am Mitglied unter „Zugänge“.</p>
+  </div>
+  {% if linked_members %}
+  <ul class="list">
+    {% for linked in linked_members %}
+    <li class="list-row items-center px-0">
+      <div class="list-col-grow">
+        <div class="font-semibold">{% if linked.url %}<a class="link link-hover" href="{{ linked.url }}">{{ linked.name }}</a>{% else %}{{ linked.name }}{% endif %}</div>
+        <div class="text-sm text-base-content/70">{{ linked.kind }}{% if linked.note %} · {{ linked.note }}{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-base-content/70">Keine Mitglieder verknüpft.</p>
+  {% endif %}
+</div></section>
 {% url 'user_email_change' target_user.pk as email_action %}{% include "accounts/_email_change.html" with action=email_action own=False %}
 {% if target_user.is_active and not set_up %}
 <section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-einladung"><div class="card-body gap-4">
