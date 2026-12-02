@@ -43,6 +43,11 @@ def _when(occurrence: Occurrence) -> str:
     return f"{formats.date_format(local, 'D, d.m.')} um {local:%H:%M} Uhr"
 
 
+def _day(occurrence: Occurrence) -> str:
+    """Tag für den Betreff, z. B. „Fr, 04.12.“, damit man die Absage ohne Öffnen zuordnen kann."""
+    return formats.date_format(timezone.localtime(occurrence.starts_at), "D, d.m.")
+
+
 def _url(occurrence: Occurrence) -> str:
     return reverse("occurrence_detail", args=[occurrence.pk])
 
@@ -67,6 +72,7 @@ def _team_and_participants(occurrence: Occurrence, by: User | None) -> set[User]
 
 def cancelled(occurrence: Occurrence, by: User | None = None) -> None:
     title = occurrence.event.title
+    subject = f"Abgesagt: {title} am {_day(occurrence)}"
     body = f"{title} am {_when(occurrence)} fällt aus."
     if occurrence.note:
         body += f" Hinweis: {occurrence.note}"
@@ -75,11 +81,11 @@ def cancelled(occurrence: Occurrence, by: User | None = None) -> None:
             user,
             key=f"cancelled:{occurrence.pk}:{user.pk}:{_stamp(occurrence.cancelled_at)}",
             kind="cancelled",
-            title=f"Abgesagt: {title}",
+            title=subject,
             body=body,
             url=_url(occurrence),
         )
-    guests.notify(occurrence, f"Abgesagt: {title}", body)
+    guests.notify(occurrence, subject, body)
 
 
 def changed(occurrence: Occurrence, by: User | None = None) -> None:

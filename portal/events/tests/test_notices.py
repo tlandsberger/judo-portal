@@ -161,3 +161,15 @@ def test_promoted_button_unregisters(parent, child, django_capture_on_commit_cal
     second.refresh_from_db()
     assert second.status == ParticipationStatus.CANCELLED
     assert not notifications.run_action(Action("unregister", "x", {"p": second.pk}).token(other_parent)).ok
+
+
+def test_cancellation_names_the_day_in_subject(run, parent, child):
+    start = timezone.make_aware(datetime.combine(timezone.localdate() + timedelta(days=4), time(17, 0)))
+    occurrence = make_occurrence(competition(), in_days=4)
+    occurrence.starts_at, occurrence.ends_at = start, start + timedelta(hours=1)
+    occurrence.save()
+    services.register(occurrence, child, parent)
+    mail.outbox.clear()
+    run(services.cancel, occurrence)
+    day = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][start.weekday()]
+    assert subjects() == [f"Abgesagt: Kinderwettkampf am {day}, {start:%d.%m.}"]
