@@ -126,3 +126,25 @@ def test_interests_column() -> None:
     assert csv_import.preview(text.replace("kata, ", "")).rows[0].changes == ["Interessen"]
     bad = csv_import.preview(text.replace("Wettkampf", "Schwimmen"))
     assert "unbekannt: Schwimmen" in bad.rows[0].errors[0]
+
+
+def test_import_view_applies_only_selected_rows(client, head) -> None:
+    client.force_login(head)
+    client.post(reverse("member_import"), {"file": _file(CSV)})
+    response = client.post(reverse("member_import"), {"action": "apply", "selection": "1", "row": ["2"]}, follow=True)
+    assert list(Member.objects.values_list("member_number", flat=True)) == ["1001"]
+    assert "Import abgeschlossen: 1 neu, 0 aktualisiert, 1 nicht ausgewählt." in response.content.decode()
+
+
+def test_import_view_with_nothing_selected_saves_nothing(client, head) -> None:
+    client.force_login(head)
+    client.post(reverse("member_import"), {"file": _file(CSV)})
+    response = client.post(reverse("member_import"), {"action": "apply", "selection": "1"}, follow=True)
+    assert not Member.objects.exists()
+    assert "Keine Zeile ausgewählt" in response.content.decode()
+
+
+def test_preview_offers_checkboxes_for_new_and_changed_rows(client, head) -> None:
+    client.force_login(head)
+    content = client.post(reverse("member_import"), {"file": _file(CSV)}).content.decode()
+    assert content.count('name="row"') == 2 and "Alle auswählen" in content

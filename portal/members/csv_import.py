@@ -13,7 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -74,6 +74,11 @@ class Row:
     errors: list[str] = field(default_factory=list)
     member: Member | None = None
     changes: list[str] = field(default_factory=list)
+    applied: bool = False
+
+    @property
+    def selectable(self) -> bool:
+        return self.status in ("new", "changed")
 
     @property
     def status(self) -> str:
@@ -103,7 +108,10 @@ class Preview:
 
     @property
     def has_changes(self) -> bool:
-        return any(row.status in ("new", "changed") for row in self.rows)
+        return any(row.selectable for row in self.rows)
+
+    def applied_count(self, status: str) -> int:
+        return sum(1 for row in self.rows if row.applied and row.status == status)
 
 
 def decode(data: bytes) -> str:
@@ -140,14 +148,18 @@ def preview(text: str) -> Preview:
 
 
 @transaction.atomic
-def apply(text: str, by: Any = None) -> Preview:
-    """Übernimmt alle fehlerfreien Zeilen. Wird neu aus dem Text berechnet, nicht aus einer alten Vorschau."""
+def apply(text: str, by: Any = None, lines: Collection[int] | None = None) -> Preview:
+    """Übernimmt die fehlerfreien Zeilen, mit ``lines`` nur die ausgewählten (Zeilennummern der Datei).
+
+    Wird neu aus dem Text berechnet, nicht aus einer alten Vorschau.
+    """
     from . import services
 
     result = preview(text)
     for row in result.rows:
-        if row.status not in ("new", "changed"):
+        if not row.selectable or (lines is not None and row.line not in lines):
             continue
+        row.applied = True
         member = row.member or Member()
         before = services.member_snapshot(row.member)
         interests = row.values.get("interests")

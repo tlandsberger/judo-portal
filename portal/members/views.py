@@ -169,12 +169,25 @@ def member_import(request: HttpRequest) -> HttpResponse:
         if not text:
             messages.error(request, "Die Vorschau ist abgelaufen. Lade die Datei bitte noch einmal hoch.")
             return redirect("member_import")
-        result = csv_import.apply(text, by=request.user)
+        # Ohne Auswahlfelder (alte Vorschau im Browser) gelten wie bisher alle Zeilen.
+        lines = None
+        if "selection" in request.POST:
+            lines = {int(line) for line in request.POST.getlist("row") if line.isdigit()}
+        result = csv_import.apply(text, by=request.user, lines=lines)
+        new, changed = result.applied_count("new"), result.applied_count("changed")
+        if not new and not changed:
+            messages.info(request, "Keine Zeile ausgewählt, es wurde nichts übernommen.")
+            return redirect("member_import")
+        skipped = sum(1 for row in result.rows if row.selectable and not row.applied)
         counts = result.counts
+        notes = []
+        if skipped:
+            notes.append(f"{skipped} nicht ausgewählt")
+        if counts["error"]:
+            notes.append(f"{counts['error']} Zeilen mit Fehlern übersprungen")
         messages.success(
             request,
-            f"Import abgeschlossen: {counts['new']} neu, {counts['changed']} aktualisiert"
-            + (f", {counts['error']} Zeilen mit Fehlern übersprungen." if counts["error"] else "."),
+            f"Import abgeschlossen: {new} neu, {changed} aktualisiert" + (f", {', '.join(notes)}." if notes else "."),
         )
         return redirect("member_list")
     if request.method == "POST":
