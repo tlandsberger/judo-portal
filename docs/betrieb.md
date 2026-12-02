@@ -227,7 +227,22 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
   (Version `main-<Commit>`). Die Homecloud betreibt damit `https://judo-test.tlandsberger.de` mit eigenen, leeren
   Daten (Dienst `judo_portal_test` im selben Stack wie die Produktion). So lässt sich Gemergtes vor dem Sonntags-Release ausprobieren.
 - Zurückrollen: Image-Tag in der Homecloud auf die Vorversion setzen. Bei neuen Migrationen vorher aus dem Backup
-  wiederherstellen.
+  wiederherstellen. Versionen vor 1.0 passen nicht zu Datenbanken ab 1.0 (ADR 0030).
+
+### Umstieg auf 1.0 (einmalig)
+
+Version 1.0 fasst alle Migrationen neu zusammen; bestehende Datenbanken passen nicht dazu (ADR 0030). Darum beide
+Instanzen mit leerem Volume neu starten:
+
+1. **Testinstanz**, sobald der Merge auf `main` als Image `:main` da ist: Container `judo_portal_test` stoppen und
+   entfernen, Volume `judo-portal_judo_portal_test_data` löschen, Stack neu deployen.
+2. **Produktion** mit dem Renovate-PR auf 1.0.0 (Major, darum Freigabe im Dependency Dashboard der Homecloud):
+   vor dem Merge Container `judo_portal` stoppen und entfernen, Volume `judo-portal_judo_portal_data` löschen, dann
+   mergen. Nach dem Start kommt die Einladung an `PORTAL_INITIAL_ADMIN_EMAIL`.
+
+Ein Volume mit alten Daten erkennt man daran, dass der Container beim Start in
+`events.0002_arten_und_rollen` mit `UNIQUE constraint failed: events_eventtype.name` abbricht (die Standardarten
+würden doppelt angelegt). Die Daten bleiben dabei unverändert.
 
 ## Client-IP hinter dem Reverse-Proxy
 
