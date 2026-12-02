@@ -941,10 +941,14 @@ def _too_many(request: HttpRequest) -> bool:
 
 
 def guest_register(request: HttpRequest, token: str) -> HttpResponse:
-    """Öffentliche Anmeldung für Gäste über den Link der Veranstaltung, ohne Zugang."""
+    """Öffentliche Anmeldung für Gäste über den Link der Veranstaltung, ohne Zugang. Wer im Portal angemeldet ist,
+    meldet sich über „Termine“ an, mit seinen Mitgliedern statt als externer Teilnehmer."""
     event = guests.event_for_link(token)
     if event is None:
         return render(request, "events/guest_link_invalid.html", status=404)
+    if request.user.is_authenticated:
+        messages.info(request, f"Du bist im Portal angemeldet. Hier meldest du dich für {event.title} an.")
+        return redirect(quicklinks.event_agenda_url(event.pk))
     occurrences = guests.open_occurrences(event)
     form = GuestRegisterForm(request.POST or None, event=event, occurrences=occurrences)
     if request.method == "POST" and form.is_valid():
