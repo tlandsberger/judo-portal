@@ -333,6 +333,16 @@ def match_occurrence(occurrence: Occurrence, person: Member | Guest, interest_id
     return max(match_group(group, person, on, interest_ids) for group in groups)
 
 
+def outside_target(participation: Participation) -> bool:
+    """Passt die Teilnahme nicht zur Zielgruppe des Termins? Selbst angemeldet steht es fest (``off_target``); von
+    Übungs- oder Abteilungsleitern eingetragene prüfen wir neu, sie können auch nur nach Anmeldeschluss kommen."""
+    if participation.off_target:
+        return True
+    if not participation.exception_by_id or participation.role.is_team:
+        return False
+    return match_occurrence(participation.occurrence, participation.person) == Match.NO
+
+
 def is_recommendation(occurrence: Occurrence) -> bool:
     """Zielgruppen nur als Empfehlung: Wer nicht passt, darf sich trotzdem anmelden."""
     return occurrence.event.target_mode == TargetMode.RECOMMENDED
@@ -1275,6 +1285,7 @@ class Participant:
     age: int
     weight: Decimal | None
     guardians: list[User]
+    outside_target: bool = False
 
     @property
     def member(self) -> Member | None:
@@ -1293,15 +1304,20 @@ def participants(occurrence: Occurrence) -> list[Participant]:
     """Teilnehmerliste (ohne Team) mit Judo-Daten und Notfallkontakt (Telefon des Mitglieds, Eltern; bei Gästen
     Telefon und Erziehungsberechtigte)."""
     on = timezone.localdate(occurrence.starts_at)
-    rows = occurrence.participations.filter(status__in=ACTIVE, role__is_team=False).select_related(
-        "member", "guest", "exception_by", "role"
+    rows = list(
+        occurrence.participations.filter(status__in=ACTIVE, role__is_team=False).select_related(
+            "member", "guest", "exception_by", "role"
+        )
     )
+    for participation in rows:
+        participation.occurrence = occurrence
     return [
         Participant(
             participation=participation,
             age=age_in_year(participation.person, on),
             weight=participation.weight or participation.person.weight,
             guardians=members.guardians(participation.member) if participation.member else [],
+            outside_target=outside_target(participation),
         )
         for participation in rows
     ]

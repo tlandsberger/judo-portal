@@ -53,22 +53,31 @@ Versandprotokoll nach 90 Tagen gelöscht; Mitglieder, Benutzer und Abrechnungen 
 - **Auf Wunsch:** „Mitglied löschen“ mit Bestätigungsseite, die nennt, was verschwindet.
 - **Was gelöscht wird:** Mitglied, Verknüpfungen, Teilnahmen, Abrechnungen mit Zeilen (`Claim.member` jetzt CASCADE;
   die Geschäftsstelle bewahrt die PDFs auf), Stundensätze, Protokolleinträge.
-- **Benutzer** ohne verbleibendes Mitglied und ohne Funktionsrolle (Übungsleiter, Abteilungsleitung, Admin; die Rolle
-  „Mitglied“ zählt nicht) werden mitgelöscht und per Mail informiert.
+- **Benutzer** ohne verbleibendes Mitglied und ohne Funktionsrolle (Übungsleiter, Abteilungsleitung, Admin) werden mitgelöscht und per Mail informiert.
 - Im Protokoll bleibt „Mitglied Nr. … gelöscht (Grund)“. Die Mitgliedsnummer ist im Portal danach nicht mehr
   auflösbar. Rechtlich ist sie nur pseudonym, da der Hauptverein sie zuordnen kann; als Nachweis der Löschung ist das
   vertretbar und verschwindet nach einem Jahr mit dem Protokoll.
 - **Eigener Zugang:** Jeder kann seinen Benutzer selbst löschen (Meine Anmeldung), z. B. wenn ein Kind volljährig
   ist. Die Mitglieder bleiben erhalten und können neu eingeladen werden; nur der letzte Administrator kann es nicht.
+- **Benutzer von Hand löschen:** Abteilungsleitung und Admin über „Weitere Aktionen“ am Benutzer, mit
+  Bestätigungsseite; Administratoren löscht nur ein Administrator, den eigenen Zugang niemand auf diesem Weg. Die
+  Mitglieder bleiben. Bleibt einem Benutzer nach „Lösen“ am Mitglied oder nach dem Entziehen der letzten Rolle nichts
+  mehr, führt das Portal direkt auf diese Seite („Löschen“ oder „Behalten“).
+- **Deaktivierte Benutzer** ohne Mitglied (auch vorgemerkt) und ohne Rolle löscht der nächtliche Job 3 Monate nach
+  dem Deaktivieren (`User.deactivated_at`); einen Monat vorher bekommen sie einen Hinweis per Mail, ohne Hinweis wird
+  nicht gelöscht. Wieder aktivieren setzt die Frist zurück. Für bei Einführung schon Deaktivierte beginnt sie mit der
+  Migration.
+- In jedem Fall bekommt der gelöschte Benutzer eine Mail mit dem Grund.
 - **CSV-Import** legt ausgetretene Mitglieder nie neu an (nur ohne Austritt oder mit Austritt in der Zukunft), damit
   Gelöschte nicht wiederkommen. Bestehende Mitglieder bekommen den Austritt weiterhin.
-- Alles in `portal.privacy` (`delete_member`, `run_daily`); keine andere App kennt sie.
+- Alles in `portal.privacy` (`delete_member`, `delete_user_by`, `run_daily`); keine andere App kennt sie.
 
 ### Fristen
 
 | Was | Frist |
 |---|---|
 | Mitglieder mit allem | 3 Monate nach Austritt |
+| Deaktivierte Benutzer ohne Mitglied und Rolle | 3 Monate nach dem Deaktivieren, Hinweis einen Monat vorher |
 | Protokoll | 1 Jahr |
 | Gäste | 90 Tage nach dem letzten Termin, unbestätigte nach 24 Stunden |
 | Versandprotokoll | 90 Tage |

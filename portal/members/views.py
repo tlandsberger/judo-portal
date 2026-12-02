@@ -6,10 +6,11 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from portal.accounts import services as accounts
-from portal.accounts.permissions import role_required
+from portal.accounts.permissions import MANAGE_USERS, role_required
 from portal.core import audit, ordering
 
 from . import child_access, csv_import, services
@@ -54,6 +55,7 @@ def member_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "pending": member.pending_links.filter(invitation__accepted_at__isnull=True).select_related("invitation"),
         "access_form": AccessForm(kinds=kinds, member=member) if kinds else None,
         "changes": audit.entries(member_id=member.pk)[:10],
+        "can_manage_users": request.user.has_role(*MANAGE_USERS),  # type: ignore[union-attr]
     }
     return render(request, "members/member_detail.html", context)
 
@@ -115,6 +117,10 @@ def member_unlink(request: HttpRequest, pk: int, link_pk: int) -> HttpResponse:
     member_link = get_object_or_404(MemberLink, pk=link_pk, member_id=pk)
     services.unlink(member_link, by=request.user)  # type: ignore[arg-type]
     messages.success(request, f"Verknüpfung mit {member_link.user.display_name} gelöst.")
+    if not services.has_access_left(member_link.user) and request.user.has_role(*MANAGE_USERS):  # type: ignore[union-attr]
+        # Ohne Mitglied und Rolle sieht der Benutzer nichts mehr: gleich fragen, ob er gelöscht werden soll.
+        back = reverse("member_detail", args=[pk])
+        return redirect(f"{reverse('user_delete', args=[member_link.user.pk])}?weiter={back}")
     return redirect("member_detail", pk=pk)
 
 
@@ -163,12 +169,25 @@ def member_import(request: HttpRequest) -> HttpResponse:
         if not text:
             messages.error(request, "Die Vorschau ist abgelaufen. Lade die Datei bitte noch einmal hoch.")
             return redirect("member_import")
-        result = csv_import.apply(text, by=request.user)
+        # Ohne Auswahlfelder (alte Vorschau im Browser) gelten wie bisher alle Zeilen.
+        lines = None
+        if "selection" in request.POST:
+            lines = {int(line) for line in request.POST.getlist("row") if line.isdigit()}
+        result = csv_import.apply(text, by=request.user, lines=lines)
+        new, changed = result.applied_count("new"), result.applied_count("changed")
+        if not new and not changed:
+            messages.info(request, "Keine Zeile ausgewählt, es wurde nichts übernommen.")
+            return redirect("member_import")
+        skipped = sum(1 for row in result.rows if row.selectable and not row.applied)
         counts = result.counts
+        notes = []
+        if skipped:
+            notes.append(f"{skipped} nicht ausgewählt")
+        if counts["error"]:
+            notes.append(f"{counts['error']} Zeilen mit Fehlern übersprungen")
         messages.success(
             request,
-            f"Import abgeschlossen: {counts['new']} neu, {counts['changed']} aktualisiert"
-            + (f", {counts['error']} Zeilen mit Fehlern übersprungen." if counts["error"] else "."),
+            f"Import abgeschlossen: {new} neu, {changed} aktualisiert" + (f", {', '.join(notes)}." if notes else "."),
         )
         return redirect("member_list")
     if request.method == "POST":

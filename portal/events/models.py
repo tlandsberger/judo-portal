@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models
 from django.utils import timezone
 
@@ -135,6 +135,13 @@ class Event(models.Model):
     )
     description = models.TextField("Beschreibung", blank=True)
     location = models.CharField("Ort", max_length=120, blank=True)
+    location_url = models.URLField(
+        "Link zur Karte",
+        max_length=500,
+        blank=True,
+        validators=[URLValidator(schemes=["https", "http"])],
+        help_text="Zum Beispiel aus Google Maps: Ort suchen, „Teilen“ und „Link kopieren“.",
+    )
     capacity = models.PositiveSmallIntegerField(
         "Höchstzahl je Termin",
         null=True,
@@ -414,6 +421,11 @@ class Occurrence(models.Model):
     @property
     def place(self) -> str:
         return self.location or self.event.location
+
+    @property
+    def place_url(self) -> str:
+        """Link zur Karte der Veranstaltung; bei abweichendem Ort keiner, er gehört dann nicht dazu."""
+        return "" if self.location else self.event.location_url
 
     @property
     def minutes(self) -> int:

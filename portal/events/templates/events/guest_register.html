@@ -7,7 +7,7 @@
     <div>
       <p class="text-sm text-base-content/70">{{ event.event_type }} · Anmeldung für Gäste</p>
       <h1 class="text-2xl font-bold">{{ event.title }}</h1>
-      {% if event.location %}<p class="text-base-content/70">{{ event.location }}</p>{% endif %}
+      {% if event.location or event.location_url %}<p class="text-base-content/70">{% include "events/_place.html" with name=event.location url=event.location_url %}</p>{% endif %}
     </div>
     {% if event.description %}<p class="whitespace-pre-line">{{ event.description }}</p>{% endif %}
     {% if attachments %}<section aria-labelledby="h-anhaenge"><h2 class="font-semibold" id="h-anhaenge">Anhänge</h2>{% include "events/_attachments.html" %}</section>{% endif %}

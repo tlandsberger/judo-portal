@@ -5,7 +5,7 @@ from django.core import mail
 from django.urls import reverse
 
 from portal.accounts import services as accounts
-from portal.accounts.models import Invitation, Role, User
+from portal.accounts.models import Invitation, User
 from portal.members import services
 from portal.members.models import LinkKind, MemberLink, PendingLink
 
@@ -47,7 +47,7 @@ def test_existing_user_is_linked_directly_and_notified(head, django_capture_on_c
     message = mail.outbox[0]
     assert message.to == ["eltern@example.org"]
     assert "Kim Muster" in message.subject and "/meine-daten/" in message.body
-    assert not parent.has_role(Role.MEMBER)  # Eltern bekommen keine Rolle
+    assert parent.roles == []  # Eltern bekommen keine Rolle
 
 
 def test_invitation_creates_link_on_accept(client, head, django_capture_on_commit_callbacks) -> None:
@@ -62,7 +62,7 @@ def test_invitation_creates_link_on_accept(client, head, django_capture_on_commi
     client.post(reverse("accept_invitation", args=[invitation.token]))
     user = User.objects.get(email="tim@example.org")
     assert MemberLink.objects.get(user=user, member=member).kind == LinkKind.SELF
-    assert user.has_role(Role.MEMBER)
+    assert user.roles == []  # das eigene Profil ist keine Rolle
     assert not PendingLink.objects.exists()
 
 
@@ -153,3 +153,38 @@ def test_parents_are_greeted_with_their_children(client, head, django_capture_on
 def test_greeting_without_name_or_children() -> None:
     assert User.objects.create_user("x@example.org").greeting == "Hallo"
     assert accounts.greeting(invitation=accounts.invite("y@example.org", send=False)) == "Hallo"
+
+
+def test_user_page_lists_linked_members_with_links(client, head) -> None:
+    parent = make_user("eltern@example.org")
+    mia = make_member("Mia", age=10)
+    ben = make_member("Ben", age=19)
+    services.link(ben, parent, LinkKind.GUARDIAN)
+    services.link(mia, parent, LinkKind.GUARDIAN)
+    eva = make_member("Eva", age=40)
+    services.link(eva, parent, LinkKind.SELF)
+    client.force_login(head)
+    page = client.get(reverse("edit_user", args=[parent.pk])).content.decode()
+    assert "Verknüpfte Mitglieder" in page
+    assert f'href="{reverse("member_detail", args=[mia.pk])}"' in page
+    assert "endet mit 18 – nicht mehr gültig" in page
+    # eigenes Profil zuerst, dann Kinder vom ältesten zum jüngsten
+    positions = [page.index(f'href="{reverse("member_detail", args=[m.pk])}"') for m in (eva, ben, mia)]
+    assert positions == sorted(positions)
+    # und zurück: am Mitglied führt der Name zum Benutzer
+    detail = client.get(reverse("member_detail", args=[mia.pk])).content.decode()
+    assert f'href="{reverse("edit_user", args=[parent.pk])}"' in detail
+
+
+def test_linked_members_without_view_right_have_no_link() -> None:
+    parent = make_user("eltern@example.org")
+    mia = make_member()
+    services.link(mia, parent, LinkKind.GUARDIAN)
+    assert accounts.linked_members(parent, viewer=make_user("fremd@example.org"))[0].url == ""
+    assert accounts.linked_members(parent, viewer=parent)[0].url == reverse("member_detail", args=[mia.pk])
+
+
+def test_user_page_without_links(client, head) -> None:
+    client.force_login(head)
+    page = client.get(reverse("edit_user", args=[make_user("leer@example.org").pk])).content.decode()
+    assert "Keine Mitglieder verknüpft." in page

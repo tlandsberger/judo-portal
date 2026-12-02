@@ -31,7 +31,7 @@
         <div class="w-16 text-center"><div class="text-sm text-base-content/70">{{ occurrence.starts_at|date:"D" }}</div><div class="text-lg font-bold">{{ occurrence.starts_at|date:"d.m." }}</div></div>
         <div class="list-col-grow">
           <div class="font-semibold">{{ occurrence.starts_at|date:"H:i" }}–{{ occurrence.ends_at|date:"H:i" }} Uhr</div>
-          <div class="text-sm text-base-content/70">{{ occurrence.place|default:"Ort folgt" }}</div>
+          <div class="text-sm text-base-content/70">{% include "events/_place.html" with name=occurrence.place url=occurrence.place_url empty="Ort folgt" %}</div>
           <div class="mt-1 flex flex-wrap gap-1">
             {% if occurrence.is_cancelled %}{% include "events/_cancelled.html" with small=True %}
             {% elif p.status == "registered" %}<span class="badge badge-soft badge-primary badge-sm">angemeldet</span>

@@ -301,6 +301,10 @@ test("Gast meldet sich über den Link an, bestätigt per Mail und sieht seine An
   const download = admin.waitForEvent("download");
   await admin.getByRole("button", { name: "Excel herunterladen" }).click();
   expect((await download).suggestedFilename()).toBe("teilnahmen-offener-lehrgang.xlsx");
+  // Wer im Portal angemeldet ist, kommt vom Link für Externe zur internen Anmeldung
+  await admin.goto(new URL(link).pathname);
+  await expect(admin).toHaveURL(/\/termine\/\?f=1&veranstaltung=\d+$/);
+  await expect(admin.getByText("Hier meldest du dich für Offener Lehrgang an.")).toBeVisible();
   await admin.context().close();
 
   const guestContext = await browser.newContext();

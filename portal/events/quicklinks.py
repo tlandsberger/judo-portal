@@ -58,7 +58,12 @@ def target_url(link: QuickLink) -> str:
     """Ziel nach dem Login: der Termin oder die Termine der Veranstaltung (alle, nicht nur passende)."""
     if link.occurrence_id:
         return reverse("occurrence_detail", args=[link.occurrence_id])
-    return f"{reverse('agenda')}?f=1&veranstaltung={link.event_id}"
+    return event_agenda_url(link.event_id)
+
+
+def event_agenda_url(event_id: int | None) -> str:
+    """„Termine“, gefiltert auf eine Veranstaltung, mit allen Terminen statt nur den passenden."""
+    return f"{reverse('agenda')}?f=1&veranstaltung={event_id}"
 
 
 def url(code: str) -> str:

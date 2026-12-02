@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from portal.accounts import services as accounts
 from portal.accounts.models import Invitation, Role, User
+from portal.accounts.signals import LinkedMember
 from portal.core import audit
 
 from .models import ADULT_AGE, OWN_ACCESS_AGE, LinkKind, Member, MemberLink, PendingLink
@@ -52,6 +53,32 @@ def guardians(member: Member) -> list[User]:
     """Eltern mit gültiger Verknüpfung (nur bis 18), z. B. als Notfallkontakt."""
     links = member.links.select_related("user").filter(user__is_active=True, kind=LinkKind.GUARDIAN)
     return [link.user for link in links if link.is_effective()]
+
+
+def linked_members(user: User, viewer: Any) -> list[LinkedMember]:
+    """Alle Verknüpfungen eines Benutzers für die Benutzeransicht, auch abgelaufene; Link nur, wenn ``viewer`` das
+    Mitglied sehen darf."""
+    links = MemberLink.objects.filter(user=user).select_related("member")
+    ordered = sorted(links, key=lambda link: (link.kind != LinkKind.SELF, link.member.birth_date, link.member.pk))
+    return [
+        LinkedMember(
+            name=link.member.display_name,
+            kind=link.get_kind_display(),
+            url=reverse("member_detail", args=[link.member.pk]) if can_view(viewer, link.member) else "",
+            note="" if link.is_effective() else "endet mit 18 – nicht mehr gültig",
+        )
+        for link in ordered
+    ]
+
+
+def has_access_left(user: User) -> bool:
+    """Ob der Benutzer noch etwas im Portal hat: ein Mitglied (auch vorgemerkt) oder eine Rolle."""
+    if any(role in Role.values for role in user.roles):
+        return True
+    return (
+        MemberLink.objects.filter(user=user).exists()
+        or PendingLink.objects.filter(invitation__user=user, invitation__accepted_at__isnull=True).exists()
+    )
 
 
 def visible_members(user: Any) -> QuerySet[Member]:
@@ -98,7 +125,7 @@ def link_kinds_for(member: Member) -> list[LinkKind]:
 
 @transaction.atomic
 def link(member: Member, user: User, kind: LinkKind | str, by: User | None = None) -> MemberLink:
-    """Verknüpft Benutzer und Mitglied. Wer sein eigenes Profil verknüpft, bekommt die Rolle Mitglied."""
+    """Verknüpft Benutzer und Mitglied."""
     kind = LinkKind(kind)
     if kind == LinkKind.SELF:
         if MemberLink.objects.filter(user=user, kind=LinkKind.SELF).exclude(member=member).exists():
@@ -106,8 +133,6 @@ def link(member: Member, user: User, kind: LinkKind | str, by: User | None = Non
         if member.links.filter(kind=LinkKind.SELF).exclude(user=user).exists():
             raise ValueError(f"{member.display_name} hat schon einen eigenen Zugang.")
     member_link, _ = MemberLink.objects.update_or_create(user=user, member=member, defaults={"kind": kind})
-    if kind == LinkKind.SELF and not user.has_role(Role.MEMBER):
-        user.set_roles([*user.roles, Role.MEMBER])
     audit.log(
         by,
         audit.Area.MEMBERS,

@@ -1,0 +1,11 @@
+{% autoescape off %}{{ user.greeting }},
+
+dein Zugang zum Vereinsportal von Wedeler TSV Judo ist seit dem {{ user.deactivated_at|date:"d.m.Y" }} deaktiviert und mit keinem Mitglied mehr verknüpft.
+
+Am {{ when|date:"d.m.Y" }} löschen wir ihn deshalb mit deinen Anmeldewegen (Passwort, Passkeys), Geräten und Benachrichtigungen.
+
+Brauchst du den Zugang noch? Dann gib uns bitte bis dahin kurz Bescheid.
+
+Wedeler TSV e.V. – Abteilung Judo
+judo@wedeler-tsv.de · https://www.wedeler-tsv.de/sportangebote-judo/
+{% endautoescape %}

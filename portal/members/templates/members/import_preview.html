@@ -1,32 +1,46 @@
 {% extends "layouts/page.html" %}
+{% load static %}
 {% block title %}Vorschau des Imports{% endblock %}
 {% block width %}wide{% endblock %}
 {% block back_url %}{% url 'member_import' %}{% endblock %}
 {% block back_label %}Andere Datei wählen{% endblock %}
 {% block heading %}Vorschau des Imports{% endblock %}
-{% block intro %}Noch ist nichts gespeichert. Prüfe die Zeilen und übernimm sie dann.{% endblock %}
+{% block intro %}Noch ist nichts gespeichert. Prüfe die Zeilen und übernimm die ausgewählten.{% endblock %}
+{% block scripts %}<script src="{% static 'js/select-all.js' %}"></script>{% endblock %}
 {% block page %}
 <div class="mb-6 flex flex-wrap gap-2">
   <span class="badge badge-success">{{ preview.counts.new }} neu</span>
   <span class="badge badge-info">{{ preview.counts.changed }} geändert</span>
+  {% if preview.exits %}<span class="badge badge-neutral">davon {{ preview.exits }} mit Austritt</span>{% endif %}
   <span class="badge badge-ghost">{{ preview.counts.unchanged }} unverändert</span>
   {% if preview.counts.left %}<span class="badge badge-ghost">{{ preview.counts.left }} ausgetreten, wird nicht angelegt</span>{% endif %}
   <span class="badge badge-soft badge-error">{{ preview.counts.error }} mit Fehlern</span>
 </div>
 
+<form method="post" data-selection>{% csrf_token %}
+<input type="hidden" name="selection" value="1">
 <section class="card mb-6 bg-base-100 shadow-sm" aria-labelledby="h-zeilen">
   <div class="card-body">
-    <h2 class="card-title" id="h-zeilen">Zeilen</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="card-title" id="h-zeilen">Zeilen</h2>
+      {% if preview.has_changes %}
+      <div class="flex flex-wrap gap-2" data-selection-buttons hidden>
+        <button type="button" class="btn btn-sm" data-select="all"><i class="bi bi-check2-square" aria-hidden="true"></i> Alle auswählen</button>
+        <button type="button" class="btn btn-sm" data-select="none"><i class="bi bi-square" aria-hidden="true"></i> Keine auswählen</button>
+      </div>
+      {% endif %}
+    </div>
     <div class="overflow-x-auto">
       <table class="table">
-        <thead class="text-base-content/70"><tr><th scope="col">Zeile</th><th scope="col">Name</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr></thead>
+        <thead class="text-base-content/70"><tr><th scope="col"><span class="sr-only">Übernehmen</span></th><th scope="col">Zeile</th><th scope="col">Name</th><th scope="col">Ergebnis</th><th scope="col">Details</th></tr></thead>
         <tbody>
         {% for row in preview.rows %}
           <tr>
+            <td>{% if row.selectable %}<input type="checkbox" class="checkbox checkbox-sm" name="row" value="{{ row.line }}" checked aria-label="Zeile {{ row.line }} übernehmen">{% endif %}</td>
             <td>{{ row.line }}</td>
             <td>{{ row.name|default:"–" }}</td>
-            <td>{% if row.status == "new" %}<span class="badge badge-success badge-sm">neu</span>{% elif row.status == "changed" %}<span class="badge badge-info badge-sm">geändert</span>{% elif row.status == "error" %}<span class="badge badge-soft badge-error badge-sm">Fehler</span>{% elif row.status == "left" %}<span class="badge badge-ghost badge-sm">ausgetreten, wird nicht angelegt</span>{% else %}<span class="badge badge-ghost badge-sm">unverändert</span>{% endif %}</td>
-            <td class="text-sm">{% if row.errors %}{{ row.errors|join:" " }}{% elif row.changes %}{{ row.changes|join:", " }}{% endif %}</td>
+            <td>{% if row.status == "new" %}<span class="badge badge-success badge-sm">neu</span>{% elif row.exit == "left" %}<span class="badge badge-neutral badge-sm">ausgetreten</span>{% elif row.exit == "leaving" %}<span class="badge badge-neutral badge-sm">tritt aus</span>{% elif row.status == "changed" %}<span class="badge badge-info badge-sm">geändert</span>{% elif row.status == "error" %}<span class="badge badge-soft badge-error badge-sm">Fehler</span>{% elif row.status == "left" %}<span class="badge badge-ghost badge-sm">ausgetreten, wird nicht angelegt</span>{% else %}<span class="badge badge-ghost badge-sm">unverändert</span>{% endif %}</td>
+            <td class="text-sm">{% if row.errors %}{{ row.errors|join:" " }}{% elif row.changes %}<ul>{% for change in row.changes %}<li class="break-words"><span class="font-semibold">{{ change.label }}:</span> {{ change.old }} <i class="bi bi-arrow-right" aria-hidden="true"></i><span class="sr-only">wird</span> {{ change.new }}</li>{% endfor %}</ul>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>
@@ -35,8 +49,9 @@
   </div>
 </section>
 
-<form method="post" class="flex flex-wrap gap-2">{% csrf_token %}
+<div class="flex flex-wrap gap-2">
   {% if preview.has_changes %}<button type="submit" name="action" value="apply" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Übernehmen</button>{% endif %}
   <a class="btn" href="{% url 'member_list' %}">Abbrechen</a>
+</div>
 </form>
 {% endblock %}

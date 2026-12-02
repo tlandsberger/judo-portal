@@ -1,18 +1,25 @@
-<fieldset class="fieldset rounded-box border border-base-300 p-4" data-target-group>
-  <legend class="fieldset-legend">Zielgruppe</legend>
-  {% for field in form.hidden_fields %}{{ field }}{% endfor %}
-  {{ form.non_field_errors }}
-  {{ form.name.as_field_group }}
-  <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_age.as_field_group }}{{ form.max_age.as_field_group }}</div>
-  {{ form.genders.as_field_group }}
-  <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_weight.as_field_group }}{{ form.max_weight.as_field_group }}</div>
-  <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_grade.as_field_group }}{{ form.max_grade.as_field_group }}</div>
-  {{ form.interests.as_field_group }}
-  <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-    <div>{% if form.save_as_template %}{{ form.save_as_template.as_field_group }}{% endif %}</div>
-    {% if form.DELETE %}
-    <div data-target-group-delete>{{ form.DELETE.as_field_group }}</div>
-    <button type="button" class="btn btn-outline btn-error btn-sm" data-target-group-remove hidden><i class="bi bi-trash" aria-hidden="true"></i> Zielgruppe entfernen</button>
-    {% endif %}
-  </div>
-</fieldset>
+{# Eine Zielgruppe als Accordion: gespeicherte sind zugeklappt, neue und fehlerhafte offen. Auch zugeklappt werden die Felder mitgeschickt. #}
+<details class="collapse collapse-arrow rounded-box border border-base-300" data-target-group{% if not form.instance.pk or form.errors %} open{% endif %}>
+  <summary class="collapse-title flex flex-col gap-0.5">
+    <span class="font-semibold" data-target-group-title data-empty="Neue Zielgruppe">{{ form.name.value|default:"Neue Zielgruppe" }}</span>
+    {% if form.instance.pk %}<span class="text-sm text-base-content/70">{{ form.instance.summary }}</span>{% endif %}
+  </summary>
+  <fieldset class="fieldset collapse-content">
+    <legend class="sr-only">Zielgruppe</legend>
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {{ form.non_field_errors }}
+    {{ form.name.as_field_group }}
+    <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_age.as_field_group }}{{ form.max_age.as_field_group }}</div>
+    {{ form.genders.as_field_group }}
+    <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_weight.as_field_group }}{{ form.max_weight.as_field_group }}</div>
+    <div class="grid gap-x-4 sm:grid-cols-2">{{ form.min_grade.as_field_group }}{{ form.max_grade.as_field_group }}</div>
+    {{ form.interests.as_field_group }}
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div>{% if form.save_as_template %}{{ form.save_as_template.as_field_group }}{% endif %}</div>
+      {% if form.DELETE %}
+      <div data-target-group-delete>{{ form.DELETE.as_field_group }}</div>
+      <button type="button" class="btn btn-outline btn-error btn-sm" data-target-group-remove hidden><i class="bi bi-trash" aria-hidden="true"></i> Zielgruppe entfernen</button>
+      {% endif %}
+    </div>
+  </fieldset>
+</details>

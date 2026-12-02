@@ -10,7 +10,7 @@
   <div class="fieldset"><label class="fieldset-legend text-sm" for="tag">Tag</label><input class="input w-48" type="date" id="tag" name="tag" value="{{ day|date:'Y-m-d' }}" required></div>
   <div class="join mb-1">
     <a class="btn join-item" href="?tag={{ previous|date:'Y-m-d' }}" aria-label="Vorheriger Tag"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-    {% if day != today %}<a class="btn join-item" href="?tag={{ today|date:'Y-m-d' }}">Heute</a>{% endif %}
+    <a class="btn join-item{% if day == today %} btn-active{% endif %}" href="?tag={{ today|date:'Y-m-d' }}"{% if day == today %} aria-current="date"{% endif %}>Heute</a>
     <a class="btn join-item" href="?tag={{ following|date:'Y-m-d' }}" aria-label="Nächster Tag"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
   </div>
   <noscript><button class="btn btn-primary mb-1" type="submit">Anzeigen</button></noscript>

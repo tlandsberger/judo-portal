@@ -5,7 +5,7 @@
 {% block back_label %}Benutzer{% endblock %}
 {% block heading %}{{ target_user.display_name }}{% endblock %}
 {% block heading_extra %}{% if not target_user.is_active %}<span class="badge badge-soft badge-error">deaktiviert</span>{% elif not set_up %}<span class="badge badge-soft badge-error">noch nicht eingerichtet</span>{% endif %}{% endblock %}
-{% block more %}{% if target_user != user %}{% if target_user.is_active %}<li><button type="submit" form="benutzer-aktiv" class="text-error"><i class="bi bi-pause-circle" aria-hidden="true"></i> Benutzer deaktivieren</button></li>{% else %}<li><button type="submit" form="benutzer-aktiv"><i class="bi bi-play-circle" aria-hidden="true"></i> Benutzer wieder aktivieren</button></li>{% endif %}{% endif %}{% endblock %}
+{% block more %}{% if target_user != user %}{% if target_user.is_active %}<li><button type="submit" form="benutzer-aktiv" class="text-error"><i class="bi bi-pause-circle" aria-hidden="true"></i> Benutzer deaktivieren</button></li>{% else %}<li><button type="submit" form="benutzer-aktiv"><i class="bi bi-play-circle" aria-hidden="true"></i> Benutzer wieder aktivieren</button></li>{% endif %}<li><a class="text-error" href="{% url 'user_delete' target_user.pk %}"><i class="bi bi-person-x" aria-hidden="true"></i> Benutzer löschen</a></li>{% endif %}{% endblock %}
 {% block more_forms %}{% if target_user != user %}<form id="benutzer-aktiv" method="post" action="{% url 'toggle_active' target_user.pk %}" hidden>{% csrf_token %}</form>{% endif %}{% endblock %}
 {% block intro %}{{ target_user.email }}{% endblock %}
 {% block page %}
@@ -15,6 +15,26 @@
     <div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{% url 'user_list' %}">Abbrechen</a></div>
   </form>
 </div></div>
+<section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-mitglieder"><div class="card-body gap-4">
+  <div>
+    <h2 class="card-title" id="h-mitglieder">Verknüpfte Mitglieder</h2>
+    <p class="text-sm text-base-content/70">Mitglieder, die {{ target_user.display_name }} sieht. Verknüpfen und lösen geht am Mitglied unter „Zugänge“.</p>
+  </div>
+  {% if linked_members %}
+  <ul class="list">
+    {% for linked in linked_members %}
+    <li class="list-row items-center px-0">
+      <div class="list-col-grow">
+        <div class="font-semibold">{% if linked.url %}<a class="link link-hover" href="{{ linked.url }}">{{ linked.name }}</a>{% else %}{{ linked.name }}{% endif %}</div>
+        <div class="text-sm text-base-content/70">{{ linked.kind }}{% if linked.note %} · {{ linked.note }}{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-base-content/70">Keine Mitglieder verknüpft.</p>
+  {% endif %}
+</div></section>
 {% url 'user_email_change' target_user.pk as email_action %}{% include "accounts/_email_change.html" with action=email_action own=False %}
 {% if target_user.is_active and not set_up %}
 <section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-einladung"><div class="card-body gap-4">

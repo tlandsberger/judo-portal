@@ -13,7 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -63,6 +63,22 @@ LABELS = {
 }
 
 
+@dataclass(frozen=True)
+class Change:
+    """Ein geändertes Feld mit altem und neuem Wert, für die Anzeige aufbereitet."""
+
+    key: str
+    old: str
+    new: str
+
+    @property
+    def label(self) -> str:
+        return LABELS[self.key]
+
+    def __str__(self) -> str:
+        return self.label
+
+
 class CsvError(Exception):
     """Die Datei als Ganzes ist nicht lesbar (Kodierung, fehlende Pflichtspalten …)."""
 
@@ -73,7 +89,12 @@ class Row:
     values: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     member: Member | None = None
-    changes: list[str] = field(default_factory=list)
+    changes: list[Change] = field(default_factory=list)
+    applied: bool = False
+
+    @property
+    def selectable(self) -> bool:
+        return self.status in ("new", "changed")
 
     @property
     def status(self) -> str:
@@ -84,6 +105,14 @@ class Row:
             # Ausgetretene legt der Import nie neu an (ADR 0015); nur ein Austritt in der Zukunft ist erlaubt.
             return "left" if left_on and left_on <= timezone.localdate() else "new"
         return "changed" if self.changes else "unchanged"
+
+    @property
+    def exit(self) -> str:
+        """„left“, wenn der Import ein Austrittsdatum bis heute setzt, „leaving“ bei einem späteren, sonst leer."""
+        left_on = self.values.get("left_on")
+        if self.status != "changed" or not left_on or all(change.key != "left_on" for change in self.changes):
+            return ""
+        return "left" if left_on <= timezone.localdate() else "leaving"
 
     @property
     def name(self) -> str:
@@ -103,7 +132,14 @@ class Preview:
 
     @property
     def has_changes(self) -> bool:
-        return any(row.status in ("new", "changed") for row in self.rows)
+        return any(row.selectable for row in self.rows)
+
+    @property
+    def exits(self) -> int:
+        return sum(1 for row in self.rows if row.exit)
+
+    def applied_count(self, status: str) -> int:
+        return sum(1 for row in self.rows if row.applied and row.status == status)
 
 
 def decode(data: bytes) -> str:
@@ -140,14 +176,18 @@ def preview(text: str) -> Preview:
 
 
 @transaction.atomic
-def apply(text: str, by: Any = None) -> Preview:
-    """Übernimmt alle fehlerfreien Zeilen. Wird neu aus dem Text berechnet, nicht aus einer alten Vorschau."""
+def apply(text: str, by: Any = None, lines: Collection[int] | None = None) -> Preview:
+    """Übernimmt die fehlerfreien Zeilen, mit ``lines`` nur die ausgewählten (Zeilennummern der Datei).
+
+    Wird neu aus dem Text berechnet, nicht aus einer alten Vorschau.
+    """
     from . import services
 
     result = preview(text)
     for row in result.rows:
-        if row.status not in ("new", "changed"):
+        if not row.selectable or (lines is not None and row.line not in lines):
             continue
+        row.applied = True
         member = row.member or Member()
         before = services.member_snapshot(row.member)
         interests = row.values.get("interests")
@@ -277,12 +317,30 @@ PARSERS = {
 }
 
 
-def _changes(member: Member, values: dict[str, Any]) -> list[str]:
+def _changes(member: Member, values: dict[str, Any]) -> list[Change]:
     changes = []
     for key, value in values.items():
         if key == "interests":
-            if set(member.interests.all()) != set(value):
-                changes.append(LABELS[key])
-        elif getattr(member, key) != value:
-            changes.append(LABELS[key])
+            current = list(member.interests.order_by("pk"))
+            if set(current) != set(value):
+                changes.append(Change(key, _display(key, current), _display(key, value)))
+        elif (current := getattr(member, key)) != value:
+            changes.append(Change(key, _display(key, current), _display(key, value)))
     return changes
+
+
+def _display(key: str, value: Any) -> str:
+    """Wert so, wie ihn die Abteilungsleitung im Portal liest (leer als „–“)."""
+    if value in (None, "", []):
+        return "–"
+    if isinstance(value, date):
+        return value.strftime("%d.%m.%Y")
+    if key == "gender":
+        return str(Gender(value).label)
+    if key == "grade":
+        return str(Grade(value).label)
+    if key == "weight":
+        return f"{value:.1f} kg".replace(".", ",")
+    if key == "interests":
+        return ", ".join(interest.name for interest in value)
+    return str(value)

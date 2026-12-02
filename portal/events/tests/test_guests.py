@@ -167,6 +167,16 @@ def test_public_pages(client, django_capture_on_commit_callbacks):
     assert client.get(url).status_code == 404
 
 
+def test_logged_in_user_is_sent_to_internal_registration(client, parent, child):
+    event = open_event()
+    make_occurrence(event, in_days=5)
+    assert client.login(email=parent.email, password=PASSWORD)
+    response = client.get(reverse("guest_register", args=[event.guest_token]), follow=True)
+    assert response.redirect_chain[0][0] == f"{reverse('agenda')}?f=1&veranstaltung={event.pk}"
+    page = response.content.decode()
+    assert f"Hier meldest du dich für {event.title} an." in page and "Datenschutzhinweis" not in page
+
+
 def test_rate_limit(client):
     event = open_event()
     occurrence = make_occurrence(event, in_days=5)

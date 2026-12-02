@@ -6,7 +6,14 @@ from typing import Any
 
 from django.dispatch import receiver
 
-from portal.accounts.signals import email_changed, greeting_requested, invitation_accepted, own_member_requested
+from portal.accounts.signals import (
+    LinkedMember,
+    email_changed,
+    greeting_requested,
+    invitation_accepted,
+    linked_members_requested,
+    own_member_requested,
+)
 
 from . import services
 
@@ -25,6 +32,11 @@ def parents_greeting(sender: object, user: Any = None, invitation: Any = None, *
 def own_member_name(sender: object, user: Any, **kwargs: object) -> str:
     member = services.own_member(user)
     return member.display_name if member else ""
+
+
+@receiver(linked_members_requested, dispatch_uid="members_linked_members")
+def linked_members(sender: object, user: Any, viewer: Any, **kwargs: object) -> list[LinkedMember]:
+    return services.linked_members(user, viewer)
 
 
 @receiver(email_changed, dispatch_uid="members_sync_email")

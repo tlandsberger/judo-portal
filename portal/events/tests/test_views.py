@@ -105,6 +105,25 @@ def test_participants_only_for_own_team(client, trainer, parent, child):
     assert client.get(reverse("member_list")).status_code == 403
 
 
+def test_participant_badges_name_who_registered_and_target_mismatch(client, trainer, parent, child):
+    event = Event.objects.create(title="Erwachsene")
+    TargetGroup.objects.create(event=event, min_age=18)
+    occurrence = make_occurrence(event)
+    services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
+    services.register(occurrence, child, trainer, exception=True)
+    page = login(client, trainer).get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f"Anmeldung durch {trainer.display_name}" in page
+    assert "Passt nicht zur Zielgruppe" in page and ">Ausnahme<" not in page
+
+
+def test_registration_by_team_after_deadline_still_fits_target(client, trainer, parent, child):
+    occurrence = make_occurrence()
+    services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
+    services.register(occurrence, child, trainer, exception=True)
+    page = login(client, trainer).get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f"Anmeldung durch {trainer.display_name}" in page and "Passt nicht zur Zielgruppe" not in page
+
+
 def test_recommended_target_group_offers_registration(client, parent, child):
     event = Event.objects.create(title="Erwachsenentraining", target_mode="recommended")
     TargetGroup.objects.create(event=event, min_age=18)
@@ -383,3 +402,38 @@ def test_note_for_all_participants_above_team_section(client, trainer, parent, c
     login(client, parent)
     page = client.get(url).content.decode()
     assert "Hinweis für alle Teilnehmer" not in page and "Bitte Kata-Gürtel mitbringen" in page
+
+
+def test_saved_target_groups_are_collapsed_in_form(client, head, child):
+    event = make_occurrence().event
+    TargetGroup.objects.create(event=event, name="Erwachsene", min_age=18)
+    login(client, head)
+    page = client.get(reverse("event_edit", args=[event.pk])).content.decode()
+    saved = re.search(r"<details[^>]*data-target-group[^>]*>", page)
+    assert saved and " open" not in saved.group(0)
+    assert "Erwachsene" in page and "Alter ab 18" in page
+    # Die Vorlage für neue Zielgruppen ist aufgeklappt
+    assert "data-target-group open" in page.split("data-target-group-empty")[1]
+
+
+def test_location_with_map_link(client, head, parent, child):
+    occurrence = make_occurrence()
+    event = occurrence.event
+    login(client, head)
+    data = {"title": event.title, "event_type": event.event_type_id, "target_mode": "required"}
+    data |= {"location": "Sporthalle Wedel", "zg-TOTAL_FORMS": 0, "zg-INITIAL_FORMS": 0}
+    bad = client.post(reverse("event_edit", args=[event.pk]), {**data, "location_url": "javascript:alert(1)"})
+    assert "location_url" in bad.context["form"].errors
+    url = "https://maps.app.goo.gl/abc123"
+    client.post(reverse("event_edit", args=[event.pk]), {**data, "location_url": url})
+    event.refresh_from_db()
+    assert event.location_url == url
+    assert f'href="{url}"' in client.get(reverse("event_detail", args=[event.pk])).content.decode()
+    login(client, parent)
+    page = client.get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f'href="{url}" target="_blank" rel="noopener noreferrer">Sporthalle Wedel' in page
+    # Ein abweichender Ort am Termin hat keinen Link, der Link gehört zum Ort der Veranstaltung
+    occurrence.location = "Dojo Hamburg"
+    occurrence.save()
+    assert occurrence.place_url == ""
+    assert url not in client.get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()

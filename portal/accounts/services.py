@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 from allauth.account.internal.flows.login import record_authentication
 from allauth.account.models import EmailAddress
@@ -19,7 +20,14 @@ from portal.core import audit
 
 from . import devices
 from .models import EMAIL_CHANGE_DAYS, EmailChange, Invitation, KnownDevice, Role, User
-from .signals import email_changed, greeting_requested, invitation_accepted, own_member_requested
+from .signals import (
+    LinkedMember,
+    email_changed,
+    greeting_requested,
+    invitation_accepted,
+    linked_members_requested,
+    own_member_requested,
+)
 
 log = logging.getLogger(__name__)
 
@@ -262,6 +270,14 @@ def own_member_name(user: User) -> str:
         if answer:
             return str(answer)
     return ""
+
+
+def linked_members(user: User, viewer: User) -> list[LinkedMember]:
+    """Mit dem Benutzer verknüpfte Mitglieder (von ``portal.members`` über ein Signal)."""
+    result: list[LinkedMember] = []
+    for _receiver, answer in linked_members_requested.send(sender=User, user=user, viewer=viewer):
+        result.extend(cast("list[LinkedMember]", answer or []))
+    return result
 
 
 def email_change_url(change: EmailChange) -> str:
