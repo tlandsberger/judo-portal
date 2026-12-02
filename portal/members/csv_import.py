@@ -107,6 +107,14 @@ class Row:
         return "changed" if self.changes else "unchanged"
 
     @property
+    def exit(self) -> str:
+        """„left“, wenn der Import ein Austrittsdatum bis heute setzt, „leaving“ bei einem späteren, sonst leer."""
+        left_on = self.values.get("left_on")
+        if self.status != "changed" or not left_on or all(change.key != "left_on" for change in self.changes):
+            return ""
+        return "left" if left_on <= timezone.localdate() else "leaving"
+
+    @property
     def name(self) -> str:
         return f"{self.values.get('first_name', '')} {self.values.get('last_name', '')}".strip()
 
@@ -125,6 +133,10 @@ class Preview:
     @property
     def has_changes(self) -> bool:
         return any(row.selectable for row in self.rows)
+
+    @property
+    def exits(self) -> int:
+        return sum(1 for row in self.rows if row.exit)
 
     def applied_count(self, status: str) -> int:
         return sum(1 for row in self.rows if row.applied and row.status == status)

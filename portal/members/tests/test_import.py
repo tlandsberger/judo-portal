@@ -165,3 +165,17 @@ def test_preview_shows_old_and_new_values(client, head) -> None:
     client.force_login(head)
     content = client.post(reverse("member_import"), {"file": _file(changed)}).content.decode()
     assert "6. Kyu (gelb-orange)" in content and "5. Kyu (orange)" in content
+
+
+def test_exit_is_shown_as_its_own_result(client, head) -> None:
+    csv_import.apply(CSV)
+    text = "Mitgliedsnummer;Vorname;Nachname;Geburtsdatum;Austritt\n1001;Mia;Muster;14.03.2015;01.01.2020\n"
+    text += "1002;Ben;Beispiel;2012-07-01;31.12.2099\n"
+    result = csv_import.preview(text)
+    assert [row.exit for row in result.rows] == ["left", "leaving"]
+    assert result.counts["changed"] == 2 and result.exits == 2
+    client.force_login(head)
+    content = client.post(reverse("member_import"), {"file": _file(text)}).content.decode()
+    assert ">ausgetreten</span>" in content and ">tritt aus</span>" in content and "davon 2 mit Austritt" in content
+    csv_import.apply(text)
+    assert csv_import.preview(text).rows[0].exit == ""
