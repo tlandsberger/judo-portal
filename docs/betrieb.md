@@ -183,10 +183,12 @@ Anmeldecodes, Sicherheitshinweise und neue Verknüpfungen gehen immer per Mail. 
 ## Assistent Uke
 
 Uke beantwortet Fragen zu Terminen und zum Portal (ADR 0028). Das Sprachmodell läuft lokal in einem eigenen Container
-mit `llama.cpp`, nur im internen Docker-Netz; Fragen verlassen den NUC nicht.
+mit `llama.cpp`, nur im internen Docker-Netz; Fragen verlassen den NUC nicht. Produktion und Testinstanz nutzen
+dasselbe Modell. Derzeit ist Uke in beiden abgeschaltet.
 
-**Einrichten:** Im Stack (`tlandsberger/homecloud`, `application/judo-portal/`) den Dienst `judo_portal_llm` starten
-und im Portal `PORTAL_ASSISTANT_URL=http://judo_portal_llm:8080` setzen. Beim ersten Start lädt der Dienst das Modell
+**Einrichten:** Im Stack (`tlandsberger/homecloud`, `application/judo-portal/`) beim Dienst `judo_portal_llm` die Zeile
+`profiles` entfernen und im Portal (und/oder der Testinstanz) `PORTAL_ASSISTANT_URL=http://judo_portal_llm:8080`
+setzen. Beim ersten Start lädt der Dienst das Modell
 (einige GB) in sein Volume; bis dahin antwortet Uke mit „gerade nicht erreichbar“.
 
 **Prüfen und messen:** `docker exec judo_portal python manage.py assistant_benchmark` schickt drei Beispielfragen an
@@ -219,11 +221,11 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
 - Jeden Sonntag 23:00 entsteht automatisch ein Release, wenn es neue Commits gibt (Version, Changelog, Image).
   Manuell: GitHub → Actions → „Release“ → „Run workflow“. Ist die CI für den Commit auf `main` schon grün, übernimmt
   das Release das Ergebnis; sonst läuft sie im Release noch einmal.
-- Renovate aktualisiert danach das Image in der Homecloud; Patch und Minor werden automatisch gemergt, Portainer
-  deployt. Datenbank-Migrationen laufen beim Start des Containers.
+- Renovate hebt danach die feste Version in der Homecloud an; Patch und Minor werden automatisch gemergt, Major nur
+  nach Freigabe, Portainer deployt. Datenbank-Migrationen laufen beim Start des Containers.
 - Testinstanz: Nach jeder grünen CI auf `main` pusht der Workflow „Image für die Testinstanz“ das Image `:main`
   (Version `main-<Commit>`). Die Homecloud betreibt damit `https://judo-test.tlandsberger.de` mit eigenen, leeren
-  Daten (Stack `judo-portal-test`). So lässt sich Gemergtes vor dem Sonntags-Release ausprobieren.
+  Daten (Dienst `judo_portal_test` im selben Stack wie die Produktion). So lässt sich Gemergtes vor dem Sonntags-Release ausprobieren.
 - Zurückrollen: Image-Tag in der Homecloud auf die Vorversion setzen. Bei neuen Migrationen vorher aus dem Backup
   wiederherstellen.
 
