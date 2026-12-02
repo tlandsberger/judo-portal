@@ -17,7 +17,7 @@ from portal.accounts.models import Invitation, Role, User
 from portal.accounts.signals import LinkedMember
 from portal.core import audit
 
-from .models import ADULT_AGE, OWN_ACCESS_AGE, LinkKind, Member, MemberLink, PendingLink
+from .models import ADULT_AGE, LinkKind, Member, MemberLink, PendingLink
 
 log = logging.getLogger(__name__)
 
@@ -113,12 +113,11 @@ def parents_greeting(*, user: User | None = None, invitation: Invitation | None 
 
 
 def link_kinds_for(member: Member) -> list[LinkKind]:
-    """Welche Zugänge für ein Mitglied möglich sind: eigener ab 14, Eltern bis 18."""
-    age = member.age()
+    """Welche Zugänge für ein Mitglied möglich sind: eigener in jedem Alter (empfohlen ab 14), Eltern bis 18."""
     kinds = []
-    if age >= OWN_ACCESS_AGE and not member.links.filter(kind=LinkKind.SELF).exists():
+    if not member.links.filter(kind=LinkKind.SELF).exists():
         kinds.append(LinkKind.SELF)
-    if age < ADULT_AGE:
+    if member.age() < ADULT_AGE:
         kinds.append(LinkKind.GUARDIAN)
     return kinds
 

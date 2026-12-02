@@ -19,8 +19,10 @@ sollen sie per Mail und auf der Startseite darauf hingewiesen werden.
 - **Keine Verknüpfung mit bestehenden Benutzern:** Anders als die Abteilungsleitung dürfen Eltern keine Adresse
   angeben, zu der es schon einen Benutzer gibt (auch nicht die eigene). Sonst könnten sie einen fremden Benutzer mit
   ihrem Kind verknüpfen. Solche Fälle klärt die Abteilungsleitung.
-- **Wer darf:** Benutzer mit gültiger Verknüpfung „Erziehungsberechtigt“, solange das Kind 14 bis 17 ist, aktiv ist
-  und noch keinen eigenen Zugang hat.
+- **Wer darf:** Benutzer mit gültiger Verknüpfung „Erziehungsberechtigt“, solange das Kind unter 18 ist, aktiv ist
+  und noch keinen eigenen Zugang hat. Eine Untergrenze gibt es nicht (Nachtrag 2026-12-02): Auch jüngere Kinder, etwa
+  Co-Trainer, sollen einen eigenen Zugang bekommen können. 14 bleibt die Empfehlung; nur dafür gibt es Banner und Mail.
+  Die Abteilungsleitung kann „Eigenes Profil“ ebenfalls in jedem Alter wählen.
 - **Hinweise:** Neues Modell `AccessOffer` je Elternteil und Kind. Es hält fest, ob die Mail raus ist und ob das
   Banner mit „Nicht jetzt“ ausgeblendet wurde. Das Banner steht, solange das Kind keinen Zugang und keine offene
   Einladung hat. Die Mail geht direkt raus (Zugänge laufen immer per Mail, ADR 0011), einmal je Elternteil, aus einem

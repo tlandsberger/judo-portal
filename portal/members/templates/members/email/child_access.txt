@@ -1,6 +1,6 @@
 {% autoescape off %}{{ user.greeting }},
 
-{{ member.first_name }} ist 14 Jahre alt geworden, herzlichen Glückwunsch! Ab jetzt kann {{ member.first_name }} einen eigenen Zugang zum Vereinsportal von Wedeler TSV Judo bekommen und sich zum Beispiel selbst zu Terminen anmelden.
+{{ member.first_name }} ist 14 Jahre alt geworden, herzlichen Glückwunsch! Ab diesem Alter empfehlen wir einen eigenen Zugang zum Vereinsportal von Wedeler TSV Judo. Dann meldet sich {{ member.first_name }} selbst zu Terminen an und ab und sieht die eigenen Termine.
 
 Du gibst dafür nur die E-Mail-Adresse von {{ member.first_name }} ein, die Einladung schicken wir direkt an {{ member.first_name }}. Bis zum 18. Geburtstag behältst du deinen Zugang zu den Daten.
 

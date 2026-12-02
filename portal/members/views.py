@@ -233,7 +233,7 @@ def my_member(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 def child_access_view(request: HttpRequest, pk: int) -> HttpResponse:
-    """Eltern richten den eigenen Zugang ihres Kindes ab 14 ein (ADR 0024)."""
+    """Eltern richten den eigenen Zugang ihres Kindes ein (jedes Alter unter 18) (ADR 0024)."""
     member = _own_member(request, pk)
     own_access = child_access.state(request.user, member)
     if own_access is None:

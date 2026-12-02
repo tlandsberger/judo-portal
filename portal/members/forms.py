@@ -80,7 +80,7 @@ class SelfServiceForm(forms.ModelForm):
 
 
 class AccessForm(forms.Form):
-    """Zugang für ein Mitglied: das Mitglied selbst (ab 14) oder ein Elternteil (bis 18)."""
+    """Zugang für ein Mitglied: das Mitglied selbst (jedes Alter) oder ein Elternteil (bis 18)."""
 
     kind = forms.ChoiceField(label="Für", widget=forms.RadioSelect)
     email = forms.EmailField(label="E-Mail")

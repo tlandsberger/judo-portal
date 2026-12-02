@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_link_kinds_by_age() -> None:
-    assert services.link_kinds_for(make_member(age=10)) == [LinkKind.GUARDIAN]
+    assert services.link_kinds_for(make_member(age=10)) == [LinkKind.SELF, LinkKind.GUARDIAN]
     assert services.link_kinds_for(make_member(age=15)) == [LinkKind.SELF, LinkKind.GUARDIAN]
     assert services.link_kinds_for(make_member(age=30)) == [LinkKind.SELF]
 
@@ -101,11 +101,11 @@ def test_access_view_links_existing_user(client, head) -> None:
     assert MemberLink.objects.filter(member=child, kind=LinkKind.GUARDIAN).exists()
 
 
-def test_access_view_rejects_self_access_under_14(client, head) -> None:
+def test_access_view_allows_self_access_under_14(client, head) -> None:
     child = make_member("Kim", age=10)
     client.force_login(head)
     client.post(reverse("member_access", args=[child.pk]), {"kind": "self", "email": "kim@example.org"})
-    assert not Invitation.objects.exists() and not MemberLink.objects.exists()
+    assert PendingLink.objects.get(member=child).kind == LinkKind.SELF
 
 
 def test_access_view_link_only(client, head) -> None:

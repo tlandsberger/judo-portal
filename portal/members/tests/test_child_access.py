@@ -35,10 +35,10 @@ def login(client, user):
 def test_banner_only_for_children_from_14_without_access(client, parent):
     young = child_of(parent, age=13)
     login(client, parent)
-    assert "eigenen Zugang bekommen" not in client.get(reverse("home")).content.decode()
+    assert "empfehlen wir einen eigenen Zugang" not in client.get(reverse("home")).content.decode()
     mia = child_of(parent, age=15)
     page = client.get(reverse("home")).content.decode()
-    assert "Mia ist 15 Jahre alt und kann einen eigenen Zugang bekommen" in page
+    assert "Mia ist 15 Jahre alt. Ab 14 empfehlen wir einen eigenen Zugang" in page
     assert reverse("child_access", args=[mia.pk]) in page
     assert reverse("child_access", args=[young.pk]) not in page
     # Kein Banner für das eigene Profil oder für 18-Jährige
@@ -52,7 +52,7 @@ def test_not_now_hides_banner_but_page_stays(client, parent):
     login(client, parent)
     response = client.post(reverse("child_access_dismiss", args=[mia.pk]))
     assert response.url == reverse("home")
-    assert "eigenen Zugang bekommen" not in client.get(reverse("home")).content.decode()
+    assert "empfehlen wir einen eigenen Zugang" not in client.get(reverse("home")).content.decode()
     assert "Zugang einrichten" in client.get(reverse("my_member", args=[mia.pk])).content.decode()
     assert client.get(reverse("child_access", args=[mia.pk])).status_code == 200
 
@@ -73,7 +73,7 @@ def test_parent_invites_child(client, parent, django_capture_on_commit_callbacks
     assert mia.email == "mia@example.org"
     assert AuditEntry.objects.filter(action="invite", member_id=mia.pk).exists()
     # Banner weg, an der Seite des Kindes steht die offene Einladung
-    assert "eigenen Zugang bekommen" not in client.get(reverse("home")).content.decode()
+    assert "empfehlen wir einen eigenen Zugang" not in client.get(reverse("home")).content.decode()
     assert (
         "Die Einladung an mia@example.org ist verschickt"
         in client.get(reverse("my_member", args=[mia.pk])).content.decode()
@@ -96,14 +96,24 @@ def test_rejects_existing_user_and_strangers(client, parent):
         child_access.invite_child(parent, mia, "ELTERN@example.org")
     with pytest.raises(child_access.ChildAccessError):
         child_access.invite_child(make_user("fremd@example.org"), mia, "mia@example.org")
-    young = child_of(parent, age=13)
-    with pytest.raises(child_access.ChildAccessError):
-        child_access.invite_child(parent, young, "mia@example.org")
-    login(client, parent)
-    assert client.get(reverse("child_access", args=[young.pk])).status_code == 403
     login(client, make_user("fremd2@example.org"))
     assert client.get(reverse("child_access", args=[mia.pk])).status_code == 403
     assert client.post(reverse("child_access_dismiss", args=[mia.pk])).status_code == 403
+
+
+def test_younger_children_get_access_without_banner(client, parent, django_capture_on_commit_callbacks):
+    young = child_of(parent, age=9)
+    login(client, parent)
+    assert young not in child_access.banner_children(parent)
+    assert "Zugang einrichten" in client.get(reverse("my_member", args=[young.pk])).content.decode()
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(reverse("child_access", args=[young.pk]), {"email": "klein@example.org"})
+    assert response.url == reverse("my_member", args=[young.pk])
+    assert PendingLink.objects.get(member=young).kind == LinkKind.SELF
+    # Ab 18 nicht mehr über die Eltern
+    adult = child_of(parent, age=18)
+    with pytest.raises(child_access.ChildAccessError):
+        child_access.invite_child(parent, adult, "gross@example.org")
 
 
 def test_child_with_own_access(client, parent):
@@ -128,7 +138,7 @@ def test_birthday_mail_once_and_only_for_recent_birthdays(parent):
     assert child_access.notify_birthdays() == 2
     assert sorted(m.to[0] for m in mail.outbox) == ["eltern@example.org", "zweiter@example.org"]
     message = mail.outbox[0]
-    assert "Mia kann jetzt einen eigenen Zugang bekommen" in message.subject
+    assert "Ein eigener Zugang für Mia" in message.subject
     assert reverse("child_access", args=[mia.pk]) in message.body
     assert message.alternatives and "Zugang einrichten" in message.alternatives[0][0]
     assert child_access.notify_birthdays() == 0  # nur einmal
