@@ -105,6 +105,25 @@ def test_participants_only_for_own_team(client, trainer, parent, child):
     assert client.get(reverse("member_list")).status_code == 403
 
 
+def test_participant_badges_name_who_registered_and_target_mismatch(client, trainer, parent, child):
+    event = Event.objects.create(title="Erwachsene")
+    TargetGroup.objects.create(event=event, min_age=18)
+    occurrence = make_occurrence(event)
+    services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
+    services.register(occurrence, child, trainer, exception=True)
+    page = login(client, trainer).get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f"Anmeldung durch {trainer.display_name}" in page
+    assert "Passt nicht zur Zielgruppe" in page and ">Ausnahme<" not in page
+
+
+def test_registration_by_team_after_deadline_still_fits_target(client, trainer, parent, child):
+    occurrence = make_occurrence()
+    services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
+    services.register(occurrence, child, trainer, exception=True)
+    page = login(client, trainer).get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f"Anmeldung durch {trainer.display_name}" in page and "Passt nicht zur Zielgruppe" not in page
+
+
 def test_recommended_target_group_offers_registration(client, parent, child):
     event = Event.objects.create(title="Erwachsenentraining", target_mode="recommended")
     TargetGroup.objects.create(event=event, min_age=18)

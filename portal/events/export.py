@@ -18,7 +18,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from portal.members import services as members
 
 from .models import Event, Occurrence, Participation, ParticipationStatus
-from .services import ACTIVE, age_in_year
+from .services import ACTIVE, age_in_year, outside_target
 
 CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -66,10 +66,10 @@ def _special(participation: Participation) -> str:
     parts = []
     if participation.guest_id:
         parts.append("extern")
-    if participation.exception_by_id:
-        parts.append("Ausnahme")
-    if participation.off_target:
-        parts.append("außerhalb der Zielgruppe")
+    if participation.exception_by is not None:
+        parts.append(f"Anmeldung durch {participation.exception_by.display_name}")
+    if outside_target(participation):
+        parts.append("passt nicht zur Zielgruppe")
     return ", ".join(parts)
 
 
@@ -109,7 +109,7 @@ def participant_row(participation: Participation, on: date) -> list[Any]:
 def _participations(occurrences: Any) -> Any:
     return (
         Participation.objects.filter(occurrence__in=occurrences, status__in=ACTIVE)
-        .select_related("member", "guest", "role", "occurrence")
+        .select_related("member", "guest", "role", "occurrence", "occurrence__event", "exception_by")
         .order_by("role__order", "member__last_name", "guest__last_name", "member__first_name", "guest__first_name")
     )
 
