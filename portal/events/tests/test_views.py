@@ -402,3 +402,15 @@ def test_note_for_all_participants_above_team_section(client, trainer, parent, c
     login(client, parent)
     page = client.get(url).content.decode()
     assert "Hinweis für alle Teilnehmer" not in page and "Bitte Kata-Gürtel mitbringen" in page
+
+
+def test_saved_target_groups_are_collapsed_in_form(client, head, child):
+    event = make_occurrence().event
+    TargetGroup.objects.create(event=event, name="Erwachsene", min_age=18)
+    login(client, head)
+    page = client.get(reverse("event_edit", args=[event.pk])).content.decode()
+    saved = re.search(r"<details[^>]*data-target-group[^>]*>", page)
+    assert saved and " open" not in saved.group(0)
+    assert "Erwachsene" in page and "Alter ab 18" in page
+    # Die Vorlage für neue Zielgruppen ist aufgeklappt
+    assert "data-target-group open" in page.split("data-target-group-empty")[1]
