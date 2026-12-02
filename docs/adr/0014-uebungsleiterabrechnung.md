@@ -58,8 +58,10 @@ Aufstellung, die die Abteilungsleitung freigegeben hat. Ausgezahlt wird weiterhi
     `events.services.register_lock` an, wie beim Zeitplaner.
   - Bis zum Einreichen lassen sich bestätigte Minuten korrigieren (erneutes `confirm`).
 - **Ausgabe:**
-  - PDF je freigegebener Abrechnung mit `fpdf2`, eingebaute Helvetica mit Windows-1252 (Umlaute, €). Mit
-    Unterschriftszeilen für Übungsleiter und Geschäftsstelle.
+  - PDF je freigegebener Abrechnung mit `fpdf2`, eingebaute Helvetica mit Windows-1252 (Umlaute, €). Aufbau nach
+    der Vereinsvorlage „Tätigkeitsnachweis für Trainer & Übungsleiter“ (Querformat), eine Seite je Rolle, weil der
+    Verein je Rolle einen eigenen Nachweis braucht. Statt Unterschriften stehen dort Einreichen und Freigabe im
+    Portal mit Datum.
   - CSV je Monat mit allen freigegebenen Abrechnungen (Semikolon, UTF-8 mit BOM für Excel).
 - **Benachrichtigungen** über `notify` (ADR 0011): eingereicht an die Abteilungsleitung (ohne Abteilungsleitung an
   Admins), Entscheidung an den Übungsleiter. Am 1. eines Monats ab 9 Uhr Erinnerung an den Vormonat und an den
