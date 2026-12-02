@@ -408,6 +408,10 @@ def test_saved_target_groups_are_collapsed_in_form(client, head, child):
     event = make_occurrence().event
     TargetGroup.objects.create(event=event, name="Erwachsene", min_age=18)
     login(client, head)
+    # Eine einzelne Zielgruppe bleibt offen, zuklappen bringt da nichts
+    page = client.get(reverse("event_edit", args=[event.pk])).content.decode()
+    assert re.search(r"<details[^>]*data-target-group open", page)
+    TargetGroup.objects.create(event=event, name="Kinder", max_age=12)
     page = client.get(reverse("event_edit", args=[event.pk])).content.decode()
     saved = re.search(r"<details[^>]*data-target-group[^>]*>", page)
     assert saved and " open" not in saved.group(0)
