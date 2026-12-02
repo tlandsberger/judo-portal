@@ -5,10 +5,12 @@ const CACHE = "wtsv-offline-{{ portal_version }}";
 const OFFLINE_URL = "{% url 'offline' %}";
 const ACTION_URL = "{% url 'push_notification_action' %}";
 const ICON = "{% static 'img/pwa/icon-192.png' %}";
+// Android zeigt das „icon“ rechts groß und rund zugeschnitten; ohne icon setzt Chrome dort den Anfangsbuchstaben der
+// Domain ein. Darum das vollflächige (maskierbare) Logo, das im Kreis ohne Ecken auskommt.
+const ICON_ROUND = "{% static 'img/pwa/icon-maskable-512.png' %}";
 // Symbol in der Statusleiste (Android): nur die Form zählt, Android färbt selbst ein
 const BADGE = "{% static 'img/pwa/badge-96.png' %}";
-// Android zeigt links schon das App-Symbol; ein „icon“ erschiene rechts zusätzlich groß. Dort also nur das Badge.
-const IMAGES = /Android/i.test(self.navigator.userAgent) ? { badge: BADGE } : { icon: ICON, badge: BADGE };
+const IMAGES = { icon: /Android/i.test(self.navigator.userAgent) ? ICON_ROUND : ICON, badge: BADGE };
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([
