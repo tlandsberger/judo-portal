@@ -18,8 +18,9 @@ ausprobieren. Gewünscht ist eine zweite Instanz in der Homecloud, auf der neue 
 - **Betrieb:** Dienst `judo_portal_test` im bestehenden Stack der Homecloud (`application/judo-portal/`) unter
   `judo-test.tlandsberger.de`. Bewusst als weitgehend kopierter Dienst statt einer per Variablen gesteuerten zweiten
   Instanz derselben Datei: etwas Doppelung, dafür alles in einer Datei und ohne Sonderregeln für Renovate. Er hat eigene, leere Daten,
-  verschickt echte Mails mit dem Absendernamen „Wedeler TSV Judo (Test)“ und läuft ohne Uke und ohne
-  Push-Benachrichtigungen. Extern liegt er hinter der Cloudflare-Access-Wildcard.
+  verschickt echte Mails mit dem Absendernamen „Wedeler TSV Judo (Test)“ und hat
+  Push-Benachrichtigungen mit dem Schlüsselpaar der Produktion (Abos gelten je Domain); Uke ist wie in der Produktion
+  derzeit aus. Extern liegt er hinter der Cloudflare-Access-Wildcard.
 - `:latest` und die Versionsnummern bleiben dem Release vorbehalten. Die Produktion steht auf einer festen Version,
   die Renovate anhebt (statt `:latest`), damit Updates in der Git-Historie der Homecloud nachvollziehbar sind.
 
