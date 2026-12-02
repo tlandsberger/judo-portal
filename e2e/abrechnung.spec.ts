@@ -55,7 +55,7 @@ test("Übungsleiterin bestätigt und reicht den Vormonat ein, die Abteilungsleit
   // Training im Vormonat mit Dora als Trainerin
   await admin.goto("/veranstaltungen/neu/");
   await admin.getByLabel("Titel").fill("Techniktraining");
-  await admin.getByLabel("Art").selectOption({ label: "Training" });
+  await admin.getByLabel("Art", { exact: true }).selectOption({ label: "Training" });
   await admin.getByLabel("Einmalig").check();
   await admin.getByLabel("Beginn", { exact: true }).fill(lastMonth(10, "18:00"));
   await admin.getByLabel("Ende", { exact: true }).fill(lastMonth(10, "19:30"));
@@ -66,7 +66,7 @@ test("Übungsleiterin bestätigt und reicht den Vormonat ein, die Abteilungsleit
   // Ein zweiter Termin, bei dem Dora dann doch nicht dabei war
   await admin.goto("/veranstaltungen/neu/");
   await admin.getByLabel("Titel").fill("Zusatztraining");
-  await admin.getByLabel("Art").selectOption({ label: "Training" });
+  await admin.getByLabel("Art", { exact: true }).selectOption({ label: "Training" });
   await admin.getByLabel("Einmalig").check();
   await admin.getByLabel("Beginn", { exact: true }).fill(lastMonth(12, "18:00"));
   await admin.getByLabel("Ende", { exact: true }).fill(lastMonth(12, "19:30"));
