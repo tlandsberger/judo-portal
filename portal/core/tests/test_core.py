@@ -91,6 +91,13 @@ def test_footer_shows_version_with_link_to_release_notes(client, settings) -> No
     assert "https://github.com/tlandsberger/judo-portal/releases/tag/v0.2.0" in page
 
 
+def test_main_version_links_to_commit(client, settings) -> None:
+    settings.VERSION = "main-ab12cd3"
+    page = client.get(reverse("account_login")).content.decode()
+    assert "Version main-ab12cd3" in page
+    assert 'href="https://github.com/tlandsberger/judo-portal/commit/ab12cd3"' in page
+
+
 def test_development_version_links_to_release_overview(client, settings) -> None:
     settings.VERSION = "dev"
     page = client.get(reverse("account_login")).content.decode()

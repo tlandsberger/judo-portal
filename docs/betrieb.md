@@ -221,6 +221,9 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
   das Release das Ergebnis; sonst läuft sie im Release noch einmal.
 - Renovate aktualisiert danach das Image in der Homecloud; Patch und Minor werden automatisch gemergt, Portainer
   deployt. Datenbank-Migrationen laufen beim Start des Containers.
+- Testinstanz: Nach jeder grünen CI auf `main` pusht der Workflow „Image für die Testinstanz“ das Image `:main`
+  (Version `main-<Commit>`). Die Homecloud betreibt damit `https://judo-test.tlandsberger.de` mit eigenen, leeren
+  Daten (Stack `judo-portal-test`). So lässt sich Gemergtes vor dem Sonntags-Release ausprobieren.
 - Zurückrollen: Image-Tag in der Homecloud auf die Vorversion setzen. Bei neuen Migrationen vorher aus dem Backup
   wiederherstellen.
 

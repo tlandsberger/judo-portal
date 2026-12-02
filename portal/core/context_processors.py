@@ -10,9 +10,12 @@ from portal.accounts.permissions import can_manage_users
 
 
 def version_url(version: str) -> str:
-    """Link zu den Release-Notes der laufenden Version; bei Entwicklungsständen zur Release-Übersicht."""
+    """Link zu den Release-Notes der laufenden Version, beim Stand von main (Testinstanz) zum Commit, sonst zur
+    Release-Übersicht."""
     if re.fullmatch(r"\d+\.\d+\.\d+", version):
         return f"{settings.RELEASES_URL}/tag/v{version}"
+    if match := re.fullmatch(r"main-([0-9a-f]{7,40})", version):
+        return f"{settings.RELEASES_URL.removesuffix('/releases')}/commit/{match[1]}"
     return settings.RELEASES_URL
 
 
