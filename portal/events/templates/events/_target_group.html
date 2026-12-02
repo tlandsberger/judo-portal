@@ -1,5 +1,5 @@
-{# Eine Zielgruppe als Accordion: gespeicherte sind zugeklappt, neue und fehlerhafte offen. Auch zugeklappt werden die Felder mitgeschickt. #}
-<details class="collapse collapse-arrow rounded-box border border-base-300" data-target-group{% if not form.instance.pk or form.errors %} open{% endif %}>
+{# Eine Zielgruppe als Accordion: gespeicherte sind zugeklappt, neue, fehlerhafte und eine einzelne offen. Auch zugeklappt werden die Felder mitgeschickt. #}
+<details class="collapse collapse-arrow rounded-box border border-base-300" data-target-group{% if not form.instance.pk or form.errors or groups.forms|length == 1 %} open{% endif %}>
   <summary class="collapse-title flex flex-col gap-0.5">
     <span class="font-semibold" data-target-group-title data-empty="Neue Zielgruppe">{{ form.name.value|default:"Neue Zielgruppe" }}</span>
     {% if form.instance.pk %}<span class="text-sm text-base-content/70">{{ form.instance.summary }}</span>{% endif %}

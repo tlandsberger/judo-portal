@@ -58,7 +58,7 @@ test("Lehrgang anlegen, Übungsleiter eintragen, Kind mit Gewicht anmelden, Trai
   // Lehrgang mit Zielgruppe, Pflichtgewicht, Termin und Übungsleiterin in einem Schritt
   await admin.goto("/veranstaltungen/neu/");
   await admin.getByLabel("Titel").fill("Randori-Lehrgang");
-  await admin.getByLabel("Art").selectOption({ label: "Lehrgang" });
+  await admin.getByLabel("Art", { exact: true }).selectOption({ label: "Lehrgang" });
   await admin.getByLabel("Aus Vorlage übernehmen").selectOption({ label: "Kinder und Jugend" });
   await admin.getByRole("button", { name: "Übernehmen" }).click();
   await expect(admin.getByLabel("Bezeichnung")).toHaveValue("Kinder und Jugend");
@@ -208,7 +208,7 @@ test("Training wiederkehrend anlegen; Elternteil mit zwei Kindern sieht jeden Te
 
   await admin.goto("/veranstaltungen/neu/");
   await admin.getByLabel("Titel").fill("Kindertraining");
-  await admin.getByLabel("Art").selectOption({ label: "Training" });
+  await admin.getByLabel("Art", { exact: true }).selectOption({ label: "Training" });
   // Zielgruppe nur für diese Veranstaltung, ohne Vorlage
   await admin.getByRole("button", { name: "Weitere Zielgruppe hinzufügen" }).click();
   await admin.getByLabel("Bezeichnung").fill("Kinder");
@@ -278,7 +278,7 @@ test("Gast meldet sich über den Link an, bestätigt per Mail und sieht seine An
   const admin = await (await browser.newContext({ storageState: ADMIN_STATE })).newPage();
   await admin.goto("/veranstaltungen/neu/");
   await admin.getByLabel("Titel").fill("Offener Lehrgang");
-  await admin.getByLabel("Art").selectOption({ label: "Lehrgang" });
+  await admin.getByLabel("Art", { exact: true }).selectOption({ label: "Lehrgang" });
   await admin.getByLabel("Externe Teilnehmer zulassen").check();
   await admin.getByLabel("Beginn", { exact: true }).fill(localDateTime(7, "10:00"));
   await admin.getByLabel("Ende", { exact: true }).fill(localDateTime(7, "15:00"));
