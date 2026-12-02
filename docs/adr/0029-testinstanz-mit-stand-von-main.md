@@ -15,10 +15,13 @@ ausprobieren. Gewünscht ist eine zweite Instanz in der Homecloud, auf der neue 
   `main-<Commit>`; der Fuß der Seite verlinkt dann auf den Commit statt auf Release-Notes.
 - **Eigener Workflow statt eines Schritts in der CI:** Die CI läuft auch als `workflow_call` im Release und für PRs.
   Dort soll sie keine Schreibrechte auf Pakete brauchen.
-- **Betrieb:** Stack `judo-portal-test` in der Homecloud unter `judo-test.tlandsberger.de`. Er hat eigene, leere Daten,
+- **Betrieb:** Dienst `judo_portal_test` im bestehenden Stack der Homecloud (`application/judo-portal/`) unter
+  `judo-test.tlandsberger.de`. Bewusst als weitgehend kopierter Dienst statt einer per Variablen gesteuerten zweiten
+  Instanz derselben Datei: etwas Doppelung, dafür alles in einer Datei und ohne Sonderregeln für Renovate. Er hat eigene, leere Daten,
   verschickt echte Mails mit dem Absendernamen „Wedeler TSV Judo (Test)“ und läuft ohne Uke und ohne
   Push-Benachrichtigungen. Extern liegt er hinter der Cloudflare-Access-Wildcard.
-- `:latest` und die Versionsnummern bleiben dem Release vorbehalten; die Produktion ändert sich nicht.
+- `:latest` und die Versionsnummern bleiben dem Release vorbehalten. Die Produktion steht auf einer festen Version,
+  die Renovate anhebt (statt `:latest`), damit Updates in der Git-Historie der Homecloud nachvollziehbar sind.
 
 ## Konsequenzen
 

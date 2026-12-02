@@ -124,4 +124,4 @@ In der Cloud-Umgebung von Claude Code:
 - **Abhängigkeiten:** Python in `pyproject.toml`/`uv.lock`, Frontend-Bibliotheken in `package.json`
   (kopiert bzw. gebaut von `npm run vendor`). Renovate hält alles aktuell.
 - **Produktion:** Stack im Repo `tlandsberger/homecloud` (`application/judo-portal/`). Neue Umgebungsvariablen dort
-  nachziehen, auch in der Testinstanz (`application/judo-portal-test/`, Image `:main`, ADR 0029).
+  nachziehen, beim Portal und bei der Testinstanz (Dienst `judo_portal_test`, Image `:main`, ADR 0029).
