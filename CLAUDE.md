@@ -11,19 +11,55 @@ Entscheidungen: `docs/adr/`, Betrieb: `docs/betrieb.md`.
 - Technische Entscheidungen trifft Claude selbst und hält sie als ADR fest.
 - Ist eine Änderung fertig und lokal geprüft (ruff, mypy, pytest, E2E bei Änderungen an der Oberfläche), erstellt
   Claude den PR selbst, ohne nachzufragen. Merge und Release entscheidet weiterhin der Maintainer.
+- Alles abwärtskompatibel bauen: keine Breaking Changes und keine Major-Version ohne ausdrückliche Freigabe.
 - Doku, Kommentare und Oberflächentexte auf Deutsch (Du-Form), Code-Bezeichner englisch.
+
+## Orchestrierung und Sub-Agenten
+
+Die Hauptsitzung läuft immer mit Opus (`.claude/settings.json`) und orchestriert: Anforderungen klären, planen,
+entscheiden, ADR-Inhalte festlegen, Ergebnisse der Sub-Agenten prüfen, committen, PR erstellen, mit dem Maintainer
+sprechen, CI-Fehler beheben. Das wird nicht delegiert. Routinearbeit mit klarem Auftrag geht an die Sub-Agenten in
+`.claude/agents/` (günstigere Modelle):
+
+| Agent | Modell | Wofür |
+|---|---|---|
+| `checks` | Haiku | ruff, mypy, Migrationen, pytest ausführen; meldet nur Fehler |
+| `ci-triage` | Haiku | rote CI auslesen: welcher Check, welcher Schritt, welche Meldung |
+| `implementer` | Sonnet | entschiedene, klar umrissene Code-Änderungen samt Tests |
+| `docs-writer` | Sonnet | Hilfe-Kapitel, ADR-Text, `docs/betrieb.md`, Architektur, `django.po` |
+| `e2e-runner` | Sonnet | Portal starten, Playwright im Container, Referenzbilder/Hilfe-Screenshots auf Auftrag |
+| `reviewer` | Sonnet | Diff gegen main auf Fehler und die Regeln hier prüfen, nur lesend |
+
+Für breite Suchen im Code den eingebauten Agenten `Explore` nutzen.
+
+Typischer Ablauf eines Features:
+
+1. Opus plant und klärt Fachliches mit dem Maintainer.
+2. `implementer` setzt um, bei unabhängigen Teilen parallel, je mit genauem Auftrag: Dateien, Verhalten, Grenzen.
+   Kleine Änderungen macht Opus direkt, da lohnt kein Agent.
+3. `checks` prüft, bei Oberflächenänderungen parallel dazu `e2e-runner`.
+4. `docs-writer` zieht Hilfe und Doku nach.
+5. `reviewer` prüft den gesamten Diff.
+6. Opus bewertet die Funde, korrigiert, committet und erstellt den PR.
+
+Sub-Agenten committen und pushen nie. Ihre Ergebnisse sind Vorschläge: Opus liest den Diff, bevor er committet wird.
 
 ## Befehle
 
 ```bash
 uv sync && npm ci && npm run vendor          # vendor baut auch das CSS; beim Arbeiten an Templates: npm run watch
 PORTAL_DEBUG=true uv run python manage.py runserver
-uv run ruff format . && uv run ruff check --fix . && uv run mypy portal && uv run pytest
+uv run ruff format . && uv run ruff check --fix . && PORTAL_SECRET_KEY=ci uv run mypy portal && uv run pytest
 uv run python manage.py makemigrations          # nach Modelländerungen, Migration mit committen
 ```
 
 E2E (Docker nötig): siehe `e2e/README.md`. Nach gewollten Design-Änderungen die Screenshots mit
 `--update-snapshots` im Playwright-Container neu erzeugen und committen.
+
+In der Cloud-Umgebung von Claude Code:
+- Docker zuerst starten: `pgrep dockerd || (nohup dockerd > /tmp/dockerd.log 2>&1 &)`.
+- GitHub nur über `gh api` (REST): PRs `repos/…/pulls`, CI `repos/…/commits/<sha>/check-runs`. `gh pr`/`gh run`
+  und GraphQL gehen dort nicht.
 
 ## Begriffe
 
@@ -88,4 +124,4 @@ E2E (Docker nötig): siehe `e2e/README.md`. Nach gewollten Design-Änderungen di
 - **Abhängigkeiten:** Python in `pyproject.toml`/`uv.lock`, Frontend-Bibliotheken in `package.json`
   (kopiert bzw. gebaut von `npm run vendor`). Renovate hält alles aktuell.
 - **Produktion:** Stack im Repo `tlandsberger/homecloud` (`application/judo-portal/`). Neue Umgebungsvariablen dort
-  nachziehen.
+  nachziehen, auch in der Testinstanz (`application/judo-portal-test/`, Image `:main`, ADR 0029).
