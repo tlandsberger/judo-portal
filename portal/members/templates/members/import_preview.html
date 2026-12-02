@@ -39,7 +39,7 @@
             <td>{{ row.line }}</td>
             <td>{{ row.name|default:"–" }}</td>
             <td>{% if row.status == "new" %}<span class="badge badge-success badge-sm">neu</span>{% elif row.status == "changed" %}<span class="badge badge-info badge-sm">geändert</span>{% elif row.status == "error" %}<span class="badge badge-soft badge-error badge-sm">Fehler</span>{% elif row.status == "left" %}<span class="badge badge-ghost badge-sm">ausgetreten, wird nicht angelegt</span>{% else %}<span class="badge badge-ghost badge-sm">unverändert</span>{% endif %}</td>
-            <td class="text-sm">{% if row.errors %}{{ row.errors|join:" " }}{% elif row.changes %}{{ row.changes|join:", " }}{% endif %}</td>
+            <td class="text-sm">{% if row.errors %}{{ row.errors|join:" " }}{% elif row.changes %}<ul>{% for change in row.changes %}<li class="break-words"><span class="font-semibold">{{ change.label }}:</span> {{ change.old }} <i class="bi bi-arrow-right" aria-hidden="true"></i><span class="sr-only">wird</span> {{ change.new }}</li>{% endfor %}</ul>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

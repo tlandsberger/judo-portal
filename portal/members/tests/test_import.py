@@ -39,7 +39,7 @@ def test_reimport_is_idempotent_and_updates() -> None:
     changed = CSV.replace("6. Kyu", "5. Kyu")
     result = csv_import.preview(changed)
     assert result.counts["changed"] == 1
-    assert result.rows[0].changes == ["Graduierung"]
+    assert [str(change) for change in result.rows[0].changes] == ["Graduierung"]
     csv_import.apply(changed)
     assert Member.objects.get(member_number="1001").grade == "kyu5"
     assert Member.objects.count() == 2
@@ -123,7 +123,8 @@ def test_interests_column() -> None:
     mia = Member.objects.get()
     assert set(mia.interests.all()) == {kata, fight}
     assert csv_import.preview(text).counts["unchanged"] == 1
-    assert csv_import.preview(text.replace("kata, ", "")).rows[0].changes == ["Interessen"]
+    (change,) = csv_import.preview(text.replace("kata, ", "")).rows[0].changes
+    assert (change.label, change.old, change.new) == ("Interessen", "Kata, Wettkampf", "Wettkampf")
     bad = csv_import.preview(text.replace("Wettkampf", "Schwimmen"))
     assert "unbekannt: Schwimmen" in bad.rows[0].errors[0]
 
@@ -148,3 +149,19 @@ def test_preview_offers_checkboxes_for_new_and_changed_rows(client, head) -> Non
     client.force_login(head)
     content = client.post(reverse("member_import"), {"file": _file(CSV)}).content.decode()
     assert content.count('name="row"') == 2 and "Alle auswählen" in content
+
+
+def test_preview_shows_old_and_new_values(client, head) -> None:
+    csv_import.apply(CSV)
+    changed = CSV.replace("6. Kyu;32,5", "5. Kyu;33").replace(
+        "1002;Ben;Beispiel;2012-07-01;m", "1002;Ben;Beispiel;2012-07-01;d"
+    )
+    rows = csv_import.preview(changed).rows
+    assert [(c.label, c.old, c.new) for c in rows[0].changes] == [
+        ("Graduierung", "6. Kyu (gelb-orange)", "5. Kyu (orange)"),
+        ("Gewicht", "32,5 kg", "33,0 kg"),
+    ]
+    assert [(c.old, c.new) for c in rows[1].changes] == [("männlich", "divers")]
+    client.force_login(head)
+    content = client.post(reverse("member_import"), {"file": _file(changed)}).content.decode()
+    assert "6. Kyu (gelb-orange)" in content and "5. Kyu (orange)" in content

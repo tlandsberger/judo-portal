@@ -63,6 +63,22 @@ LABELS = {
 }
 
 
+@dataclass(frozen=True)
+class Change:
+    """Ein geändertes Feld mit altem und neuem Wert, für die Anzeige aufbereitet."""
+
+    key: str
+    old: str
+    new: str
+
+    @property
+    def label(self) -> str:
+        return LABELS[self.key]
+
+    def __str__(self) -> str:
+        return self.label
+
+
 class CsvError(Exception):
     """Die Datei als Ganzes ist nicht lesbar (Kodierung, fehlende Pflichtspalten …)."""
 
@@ -73,7 +89,7 @@ class Row:
     values: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     member: Member | None = None
-    changes: list[str] = field(default_factory=list)
+    changes: list[Change] = field(default_factory=list)
     applied: bool = False
 
     @property
@@ -289,12 +305,30 @@ PARSERS = {
 }
 
 
-def _changes(member: Member, values: dict[str, Any]) -> list[str]:
+def _changes(member: Member, values: dict[str, Any]) -> list[Change]:
     changes = []
     for key, value in values.items():
         if key == "interests":
-            if set(member.interests.all()) != set(value):
-                changes.append(LABELS[key])
-        elif getattr(member, key) != value:
-            changes.append(LABELS[key])
+            current = list(member.interests.order_by("pk"))
+            if set(current) != set(value):
+                changes.append(Change(key, _display(key, current), _display(key, value)))
+        elif (current := getattr(member, key)) != value:
+            changes.append(Change(key, _display(key, current), _display(key, value)))
     return changes
+
+
+def _display(key: str, value: Any) -> str:
+    """Wert so, wie ihn die Abteilungsleitung im Portal liest (leer als „–“)."""
+    if value in (None, "", []):
+        return "–"
+    if isinstance(value, date):
+        return value.strftime("%d.%m.%Y")
+    if key == "gender":
+        return str(Gender(value).label)
+    if key == "grade":
+        return str(Grade(value).label)
+    if key == "weight":
+        return f"{value:.1f} kg".replace(".", ",")
+    if key == "interests":
+        return ", ".join(interest.name for interest in value)
+    return str(value)
