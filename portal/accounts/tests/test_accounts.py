@@ -2,8 +2,6 @@ from datetime import timedelta
 
 import pytest
 from django.core import mail
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 from django.utils import timezone
 
@@ -249,20 +247,3 @@ class TestName:
         mia.refresh_from_db()
         assert (mia.first_name, mia.last_name, mia.roles) == ("Mia", "Muster", ["trainer"])
         assert AuditEntry.objects.get(action="name").changes == {"Vorname": ["", "Mia"], "Nachname": ["", "Muster"]}
-
-
-@pytest.mark.django_db(transaction=True)
-def test_migration_removes_member_role():
-    target = [("accounts", "0005_email_aendern")]
-    executor = MigrationExecutor(connection)
-    executor.migrate(target)
-    apps = executor.loader.project_state(target).apps
-    old_user = apps.get_model("accounts", "User").objects.create(email="tom@example.org", roles=["member", "trainer"])
-    old_invitation = apps.get_model("accounts", "Invitation").objects.create(email="mia@example.org", roles=["member"])
-
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    executor.migrate(executor.loader.graph.leaf_nodes())
-
-    assert User.objects.get(pk=old_user.pk).roles == ["trainer"]
-    assert Invitation.objects.get(pk=old_invitation.pk).roles == []

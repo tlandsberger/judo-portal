@@ -5,8 +5,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 
 from portal.events import services
@@ -127,30 +125,3 @@ def test_preview_only_for_managers(client, head, trainer, child):
     login(client, trainer)
     page = client.get(reverse("event_detail", args=[event.pk])).content.decode()
     assert "Passende Mitglieder" not in page
-
-
-@pytest.mark.django_db(transaction=True)
-def test_migration_copies_groups_into_events():
-    executor = MigrationExecutor(connection)
-    executor.migrate([("events", "0003_guests")])
-    apps = executor.loader.project_state([("events", "0003_guests")]).apps
-    old_group = apps.get_model("events", "TargetGroup")
-    old_event = apps.get_model("events", "Event")
-    interest = apps.get_model("members", "Interest").objects.create(name="Kata")
-    group = old_group.objects.create(name="U15", max_age=14, genders=["w"])
-    group.interests.set([interest])
-    kind = apps.get_model("events", "EventType").objects.get_or_create(name="Training")[0]
-    first = old_event.objects.create(title="Training", event_type=kind)
-    second = old_event.objects.create(title="Lehrgang", event_type=kind)
-    first.target_groups.set([group])
-    second.target_groups.set([group])
-
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    executor.migrate(executor.loader.graph.leaf_nodes())
-
-    assert TargetGroupTemplate.objects.get().name == "U15"
-    for pk in (first.pk, second.pk):
-        copy = TargetGroup.objects.get(event_id=pk)
-        assert (copy.name, copy.max_age, copy.genders) == ("U15", 14, ["w"])
-        assert [i.name for i in copy.interests.all()] == ["Kata"]

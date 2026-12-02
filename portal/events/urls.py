@@ -1,13 +1,8 @@
 from django.urls import path
-from django.views.generic import RedirectView
 
 from . import views
 
 urlpatterns = [
-    # Altlast: „Meine Stunden“ ist in „Meine Abrechnung“ aufgegangen; Weiterleitungen für ältere Links und
-    # Push-Benachrichtigungen. Beim nächsten Aufräumen entfernen.
-    path("stunden/", RedirectView.as_view(pattern_name="billing_index", permanent=True)),
-    path("einsaetze/", RedirectView.as_view(pattern_name="billing_index", permanent=True)),
     path("termine/", views.agenda, name="agenda"),
     path("trainingstausch/", views.training_swap, name="training_swap"),
     path("q/", views.quick_link, name="quick_link_form"),
@@ -40,8 +35,6 @@ urlpatterns = [
     path("termine/<int:pk>/bestaetigen/", views.hours_confirm, name="hours_confirm"),
     path("termine/<int:pk>/stunden-anpassen/", views.hours_adjust, name="hours_adjust"),
     path("termine/<int:pk>/bestaetigung-zuruecknehmen/", views.hours_unconfirm, name="hours_unconfirm"),
-    # Altlast: „Nicht dabei?“ steht jetzt am Termin (beim nächsten Aufräumen entfernen)
-    path("termine/<int:pk>/nicht-dabei/", views.hours_absent, name="hours_absent"),
     path("termine/<int:pk>/teilnehmer/", views.participant_add, name="participant_add"),
     path(
         "termine/<int:pk>/teilnehmer/<int:participation_pk>/entfernen/",
