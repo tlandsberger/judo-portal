@@ -29,7 +29,7 @@ test("Eltern richten den eigenen Zugang ihres Kindes ab 14 ein", async ({ browse
   await acceptInvitation(parent, PARENT.email);
   await setPassword(parent, PARENT.password);
   await parent.goto("/");
-  await expect(parent.getByText("Jana ist 15 Jahre alt und kann einen eigenen Zugang bekommen.", { exact: false })).toBeVisible();
+  await expect(parent.getByText("Jana ist 15 Jahre alt. Ab 14 empfehlen wir einen eigenen Zugang", { exact: false })).toBeVisible();
   await expectNoA11yViolations(parent);
 
   // E-Mail-Adresse eingeben, die normale Einladung geht an Jana
@@ -45,7 +45,7 @@ test("Eltern richten den eigenen Zugang ihres Kindes ab 14 ein", async ({ browse
   await expect(parent.getByText(`Die Einladung an ${CHILD.email} ist unterwegs.`)).toBeVisible();
   await expect(parent.getByText(`Die Einladung an ${CHILD.email} ist verschickt`, { exact: false })).toBeVisible();
   await parent.goto("/");
-  await expect(parent.getByText("kann einen eigenen Zugang bekommen", { exact: false })).toHaveCount(0);
+  await expect(parent.getByText("empfehlen wir einen eigenen Zugang", { exact: false })).toHaveCount(0);
 
   // Jana nimmt an und sieht die eigenen Daten
   const childContext = await browser.newContext();

@@ -15,7 +15,7 @@ from portal.core import ordering
 
 # Bis zu diesem Alter gilt eine Verknüpfung „Erziehungsberechtigt“; ab diesem Alter gibt es einen eigenen Zugang.
 ADULT_AGE = 18
-OWN_ACCESS_AGE = 14
+OWN_ACCESS_AGE = 14  # ab hier Hinweis an die Eltern; einrichten lässt sich der eigene Zugang in jedem Alter
 
 
 class Gender(models.TextChoices):
@@ -210,7 +210,7 @@ class PendingLink(models.Model):
 
 
 class AccessOffer(models.Model):
-    """Hinweis an einen Elternteil, dass sein Kind (ab 14) einen eigenen Zugang bekommen kann (ADR 0024).
+    """Hinweis an einen Elternteil, dass für sein Kind ab 14 ein eigener Zugang empfohlen ist (ADR 0024).
 
     Hält fest, ob die Mail zum 14. Geburtstag raus ist und ob der Elternteil das Banner mit „Nicht jetzt“ weggeklickt
     hat. Ohne Eintrag zeigt die Startseite das Banner."""

@@ -1,8 +1,8 @@
-"""Eigener Zugang für Kinder ab 14, eingerichtet von den Eltern (ADR 0024).
+"""Eigener Zugang für Kinder, eingerichtet von den Eltern (ADR 0024).
 
 Eltern geben die E-Mail-Adresse ihres Kindes ein, danach läuft die normale Einladung (``services.give_access``).
-Die Startseite zeigt ein Banner, bis eine Einladung raus ist oder der Elternteil „Nicht jetzt“ wählt; zum 14.
-Geburtstag geht einmal eine Mail an die Eltern.
+Möglich in jedem Alter unter 18. Ab 14 zeigt die Startseite ein Banner, bis eine Einladung raus ist oder der Elternteil
+„Nicht jetzt“ wählt; zum 14. Geburtstag geht einmal eine Mail an die Eltern.
 """
 
 from __future__ import annotations
@@ -35,7 +35,13 @@ class ChildAccessError(Exception):
 
 
 def _in_age(member: Member, on: date | None = None) -> bool:
-    return OWN_ACCESS_AGE <= member.age(on) < ADULT_AGE and member.is_active
+    """Eltern können den Zugang einrichten: aktives Kind unter 18, ohne Untergrenze."""
+    return member.age(on) < ADULT_AGE and member.is_active
+
+
+def _offered(member: Member, on: date | None = None) -> bool:
+    """Hinweis auf der Startseite und Mail: erst ab 14."""
+    return member.age(on) >= OWN_ACCESS_AGE and _in_age(member, on)
 
 
 def has_own_access(member: Member) -> bool:
@@ -59,12 +65,13 @@ def pending_invitation(member: Member) -> Invitation | None:
 
 
 def is_open(member: Member) -> bool:
-    """Alt genug, noch ohne eigenen Zugang und ohne offene Einladung."""
+    """Unter 18, noch ohne eigenen Zugang und ohne offene Einladung."""
     return _in_age(member) and not has_own_access(member) and pending_invitation(member) is None
 
 
 def guardian_children(user: Any) -> list[Member]:
-    """Kinder des Benutzers (gültige Verknüpfung „Erziehungsberechtigt“) im Alter für einen eigenen Zugang."""
+    """Kinder des Benutzers (gültige Verknüpfung „Erziehungsberechtigt“), für die er einen eigenen Zugang einrichten
+    kann."""
     return [
         link.member
         for link in services.effective_links(user)
@@ -77,8 +84,9 @@ def can_invite(user: Any, member: Member) -> bool:
 
 
 def banner_children(user: Any) -> list[Member]:
-    """Für die Startseite: Kinder, für die noch kein Zugang eingerichtet ist und deren Hinweis nicht weggeklickt ist."""
-    children = [child for child in guardian_children(user) if is_open(child)]
+    """Für die Startseite: Kinder ab 14, für die noch kein Zugang eingerichtet ist und deren Hinweis nicht weggeklickt
+    ist."""
+    children = [child for child in guardian_children(user) if _offered(child) and is_open(child)]
     if not children:
         return []
     dismissed = set(
@@ -94,7 +102,7 @@ def dismiss(user: User, member: Member) -> None:
 
 
 def state(user: Any, member: Member) -> dict[str, Any] | None:
-    """Für die Seite des Kindes unter „Meine Daten“: Stand des eigenen Zugangs (nur für Eltern, nur ab 14)."""
+    """Für die Seite des Kindes unter „Meine Daten“: Stand des eigenen Zugangs (nur für Eltern, Kind unter 18)."""
     if not any(child.pk == member.pk for child in guardian_children(user)):
         return None
     own = member.links.filter(kind=LinkKind.SELF).select_related("user").first()
@@ -143,7 +151,7 @@ def child_access_url(member: Member) -> str:
 def send_birthday_notice(user: User, member: Member) -> None:
     context = {"user": user, "member": member, "url": child_access_url(member), "base_url": settings.BASE_URL}
     message = EmailMultiAlternatives(
-        subject=settings.EMAIL_SUBJECT_PREFIX + f"{member.first_name} kann jetzt einen eigenen Zugang bekommen",
+        subject=settings.EMAIL_SUBJECT_PREFIX + f"Ein eigener Zugang für {member.first_name}",
         body=render_to_string("members/email/child_access.txt", context),
         to=[user.email],
     )
