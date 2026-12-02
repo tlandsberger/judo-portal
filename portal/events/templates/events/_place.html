@@ -1,0 +1,1 @@
+{# Ort, mit Link zur Karte, falls hinterlegt; name = Ort, url = Link, empty = Text ohne Ort. #}{% if url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name|default:"Karte" }}<i class="bi bi-geo-alt ml-1" aria-hidden="true"></i><span class="sr-only"> (Karte, öffnet in neuem Fenster)</span></a>{% else %}{{ name|default:empty }}{% endif %}

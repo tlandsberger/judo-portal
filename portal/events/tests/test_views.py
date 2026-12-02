@@ -414,3 +414,26 @@ def test_saved_target_groups_are_collapsed_in_form(client, head, child):
     assert "Erwachsene" in page and "Alter ab 18" in page
     # Die Vorlage für neue Zielgruppen ist aufgeklappt
     assert "data-target-group open" in page.split("data-target-group-empty")[1]
+
+
+def test_location_with_map_link(client, head, parent, child):
+    occurrence = make_occurrence()
+    event = occurrence.event
+    login(client, head)
+    data = {"title": event.title, "event_type": event.event_type_id, "target_mode": "required"}
+    data |= {"location": "Sporthalle Wedel", "zg-TOTAL_FORMS": 0, "zg-INITIAL_FORMS": 0}
+    bad = client.post(reverse("event_edit", args=[event.pk]), {**data, "location_url": "javascript:alert(1)"})
+    assert "location_url" in bad.context["form"].errors
+    url = "https://maps.app.goo.gl/abc123"
+    client.post(reverse("event_edit", args=[event.pk]), {**data, "location_url": url})
+    event.refresh_from_db()
+    assert event.location_url == url
+    assert f'href="{url}"' in client.get(reverse("event_detail", args=[event.pk])).content.decode()
+    login(client, parent)
+    page = client.get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()
+    assert f'href="{url}" target="_blank" rel="noopener noreferrer">Sporthalle Wedel' in page
+    # Ein abweichender Ort am Termin hat keinen Link, der Link gehört zum Ort der Veranstaltung
+    occurrence.location = "Dojo Hamburg"
+    occurrence.save()
+    assert occurrence.place_url == ""
+    assert url not in client.get(reverse("occurrence_detail", args=[occurrence.pk])).content.decode()

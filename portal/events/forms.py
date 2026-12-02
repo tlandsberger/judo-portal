@@ -169,7 +169,7 @@ OccurrenceTargetGroupFormSet = forms.inlineformset_factory(
 
 class EventForm(forms.ModelForm):
     layout: tuple[tuple[str, ...], ...] = (
-        ("event_type", "location"),
+        ("location", "location_url"),
         ("capacity", "team_counts"),
         ("weight_required", "guests_welcome"),
     )
@@ -181,6 +181,7 @@ class EventForm(forms.ModelForm):
             "event_type",
             "description",
             "location",
+            "location_url",
             "capacity",
             "team_counts",
             "weight_required",
