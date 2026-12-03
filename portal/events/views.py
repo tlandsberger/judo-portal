@@ -589,11 +589,6 @@ def hours_adjust(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
-def hours_absent(request: HttpRequest, pk: int) -> HttpResponse:
-    """Altlast: „Nicht dabei?“ steht jetzt direkt am Termin (ADR 0018); ältere Links führen dorthin."""
-    return redirect(reverse("occurrence_detail", args=[pk]) + "#h-team", permanent=True)
-
-
 @require_POST
 @login_required
 def hours_unconfirm(request: HttpRequest, pk: int) -> HttpResponse:

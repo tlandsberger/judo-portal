@@ -115,14 +115,6 @@ def test_confirm_reminder_offers_adjust_button(shift, monkeypatch):
     assert actions[1].url == reverse("hours_adjust", args=[shift.occurrence_id]) + "?next=/abrechnung/"
 
 
-def test_old_absent_url_redirects_to_occurrence(client, shift, trainer):
-    """Altlast: Links aus älteren Erinnerungen führen zum Termin."""
-    client.force_login(trainer)
-    response = client.get(reverse("hours_absent", args=[shift.occurrence_id]))
-    assert response.status_code == 301
-    assert response.url == reverse("occurrence_detail", args=[shift.occurrence_id]) + "#h-team"
-
-
 # Vor dem Termin
 
 

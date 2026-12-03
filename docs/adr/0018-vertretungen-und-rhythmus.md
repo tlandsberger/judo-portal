@@ -45,7 +45,7 @@ Trägt sich wieder jemand als Trainer ein, wird die Markierung gelöscht.
 
 Die Seite „Nicht dabei?“ entfällt. Erinnerung und „Meine Abrechnung“ führen mit „Nicht dabei?“ zum Abschnitt
 „Übungsleiter“ des Termins. „Hat nicht stattgefunden“ steht nach Beginn im Menü „Weitere Aktionen“ anstelle von
-„Termin absagen“. Die alte Adresse leitet als Altlast dorthin weiter.
+„Termin absagen“.
 
 ### Rhythmus
 
