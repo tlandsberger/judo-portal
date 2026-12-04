@@ -111,26 +111,32 @@ def test_deadline_reminder(run, parent, child):
     assert len(mail.outbox) == 2
 
 
-def test_confirm_hours_reminder_in_the_evening(run, trainer):
+def test_confirm_hours_reminder_right_after_the_end(run, trainer):
     day = timezone.localdate() - timedelta(days=1)
     starts = timezone.make_aware(datetime.combine(day, time(17)))
     event = Event.objects.create(title="Training")
     occurrence = event.occurrences.create(starts_at=starts, ends_at=starts + timedelta(hours=1, minutes=30))
     team = services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
-    run(notices.notify_confirm_hours, now=starts + timedelta(hours=2))  # 19 Uhr: noch nicht
+    run(notices.notify_confirm_hours, now=starts + timedelta(hours=1, minutes=25))  # läuft noch
     assert mail.outbox == []
-    run(notices.notify_confirm_hours, now=starts + timedelta(hours=3, minutes=5))
+    run(notices.notify_confirm_hours, now=starts + timedelta(hours=1, minutes=30))  # gerade zu Ende
     assert subjects() == ["Stunden bestätigen"]
+    run(notices.notify_confirm_hours, now=starts + timedelta(hours=3))
+    assert subjects() == ["Stunden bestätigen"]  # nur einmal
     result = notifications.run_action(Action("confirm", "Bestätigen", {"p": team.pk}).token(trainer))
     assert result.ok and "90 Minuten" in result.message
     team.refresh_from_db()
     assert team.is_confirmed
 
 
-def test_confirm_due_for_late_occurrence():
-    late = timezone.make_aware(datetime(2026, 11, 20, 21, 0))
-    assert timezone.localtime(notices.confirm_due(late)).hour == 8
-    assert timezone.localtime(notices.confirm_due(late)).day == 21
+def test_confirm_hours_reminder_also_for_late_occurrence(run, trainer):
+    day = timezone.localdate() - timedelta(days=1)
+    starts = timezone.make_aware(datetime.combine(day, time(20)))
+    event = Event.objects.create(title="Training")
+    occurrence = event.occurrences.create(starts_at=starts, ends_at=starts + timedelta(hours=1, minutes=30))
+    services.set_team(occurrence, services.own_member(trainer), role("Trainer"))
+    run(notices.notify_confirm_hours, now=occurrence.ends_at + timedelta(minutes=5))  # 21:35 Uhr, nicht erst morgens
+    assert subjects() == ["Stunden bestätigen"]
 
 
 def test_changed_notifies_participants_and_team_but_not_editor(run, parent, child, trainer, head):

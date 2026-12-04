@@ -30,7 +30,7 @@ Bedienung (`services.hand_over`, `services.withdraw`):
 Übertragen und Vertreten gelten **sofort**, ohne Annahme: Die Übungsleiter sprechen sich vorher ab, und jede
 Änderung steht im Protokoll. Wer nicht selbst gehandelt hat, bekommt eine Push-Benachrichtigung bzw. Mail (Anlass
 `hand_over`). Nach dem Termin bekommt die Vertretung stattdessen die Bitte, ihre Stunden zu bestätigen, mit demselben
-Schlüssel wie die Abend-Erinnerung. Bestätigte Stunden darf nur die Person selbst durch Übertragen oder Austragen
+Schlüssel wie die Erinnerung nach dem Termin. Bestätigte Stunden darf nur die Person selbst durch Übertragen oder Austragen
 zurücknehmen; eingereichte Monate sperren alles (ADR 0014).
 
 Würde mit dem Austragen vor dem Termin **kein Trainer** (abrechnungsrelevante Übungsleiter-Rolle) mehr übrig bleiben:
