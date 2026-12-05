@@ -57,8 +57,8 @@ Service Worker; eine App im Store wollen wir nicht pflegen.
   „Meine Anmeldung“ einen Hinweis, Chrome im Akku auf „Nicht eingeschränkt“ zu stellen.
 - **Zeitplaner:** `portal.core.scheduler` führt neben dem nächtlichen Job alle 5 Minuten kurze Jobs aus.
   - Fach-Apps melden sie über `register_periodic` und `register_daily` an.
-  - Die Jobs der Veranstaltungen: Anmeldung offen, Erinnerung 24 h vor Anmeldeschluss, Stunden bestätigen (am Abend
-    des Termins, bei späten Terminen am nächsten Morgen).
+  - Die Jobs der Veranstaltungen: Anmeldung offen, Erinnerung 24 h vor Anmeldeschluss, Stunden bestätigen (direkt nach
+    Ende des Termins, spätestens 5 Minuten danach).
 - **Neues Gerät:**
   - Bei jeder Anmeldung wird ein Fingerabdruck des Browsers gespeichert (`KnownDevice`): ein Hash des User-Agents ohne
     Versionsnummern, nicht der User-Agent selbst.
