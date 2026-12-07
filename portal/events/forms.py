@@ -30,9 +30,12 @@ from .services import AgendaFilter
 
 
 class DateTimeInput(forms.DateTimeInput):
+    """Datum mit Uhrzeit. Die Obergrenze hält das Jahr bei vier Stellen, sonst nimmt Chrome bis zu sechs an (#105)."""
+
     input_type = "datetime-local"
 
     def __init__(self, **kwargs: Any) -> None:
+        kwargs["attrs"] = {"max": "9999-12-31T23:59", **(kwargs.get("attrs") or {})}
         super().__init__(format="%Y-%m-%dT%H:%M", **kwargs)
 
 

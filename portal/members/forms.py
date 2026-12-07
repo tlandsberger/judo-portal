@@ -8,9 +8,12 @@ from .models import Interest, LinkKind, Member
 
 
 class DateInput(forms.DateInput):
+    """Datum. Die Obergrenze hält das Jahr bei vier Stellen, sonst nimmt Chrome bis zu sechs an (#105)."""
+
     input_type = "date"
 
     def __init__(self, **kwargs: Any) -> None:
+        kwargs["attrs"] = {"max": "9999-12-31", **(kwargs.get("attrs") or {})}
         super().__init__(format="%Y-%m-%d", **kwargs)
 
 
