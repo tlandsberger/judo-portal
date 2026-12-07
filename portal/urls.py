@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from portal.accounts.views import PasskeyAddView, PasskeyEditView
 from portal.core import views as core
 
 admin.site.site_header = "Wedeler TSV Judo – technische Verwaltung"
@@ -24,6 +25,9 @@ urlpatterns = [
     path("", include("portal.assistant.urls")),
     # allauths Übersicht „Zwei-Faktor-Authentifizierung“ ersetzt die eigene Seite „Meine Anmeldung“.
     path("anmeldung/2fa/", RedirectView.as_view(pattern_name="security"), name="mfa_index_redirect"),
+    # Passkey anlegen und danach benennen (ADR 0031); gleiche Pfade und Namen wie bei allauth, darum vor allauth.urls.
+    path("anmeldung/2fa/webauthn/add/", PasskeyAddView.as_view(), name="mfa_add_webauthn"),
+    path("anmeldung/2fa/webauthn/keys/<int:pk>/edit/", PasskeyEditView.as_view(), name="mfa_edit_webauthn"),
     path("anmeldung/", include("allauth.urls")),
     path("technik/", admin.site.urls),
 ]

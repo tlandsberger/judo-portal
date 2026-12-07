@@ -35,5 +35,6 @@ Mit dem Neuaufbau im November 2026 beginnt die Nummerierung neu; die ADRs der Vo
 | [0028](0028-ki-assistent-uke.md) | KI-Assistent „Uke“: lokales Sprachmodell mit Werkzeugen und Benutzerrechten | angenommen |
 | [0029](0029-testinstanz-mit-stand-von-main.md) | Testinstanz mit dem Stand von main | angenommen |
 | [0030](0030-version-1-0-mit-neuer-datenbank.md) | Version 1.0 mit neuer Datenbank | angenommen |
+| [0031](0031-passkeys-automatisch-benennen.md) | Passkeys automatisch benennen | angenommen |
 
 Vorlage: Kontext · Entscheidung · Konsequenzen · Verworfene Alternativen.
