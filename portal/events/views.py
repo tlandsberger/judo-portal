@@ -24,7 +24,7 @@ from portal.core import audit, ordering, usage
 from portal.members import services as members
 from portal.members.models import Member
 
-from . import attachments, closures, export, guests, quicklinks, services
+from . import attachments, calendar, closures, export, guests, quicklinks, services
 from .forms import (
     AdjustForm,
     AgendaFilterForm,
@@ -51,6 +51,7 @@ from .forms import (
     TeamForm,
 )
 from .models import (
+    CalendarFeed,
     Closure,
     ClosurePeriod,
     Event,
@@ -94,8 +95,64 @@ def agenda(request: HttpRequest) -> HttpResponse:
     page = Paginator(result.entries, AGENDA_PAGE).get_page(request.GET.get("seite"))
     query = request.GET.copy()
     query.pop("seite", None)
-    context = {"agenda": result, "page": page, "form": form, "query": query.urlencode()}
+    context = {
+        "agenda": result,
+        "page": page,
+        "form": form,
+        "query": query.urlencode(),
+        "calendar_hint": calendar.show_hint(request.user),
+    }
     return render(request, "events/agenda.html", context)
+
+
+# Kalender-Abo (ADR 0032)
+
+
+@login_required
+def calendar_subscribe(request: HttpRequest) -> HttpResponse:
+    """Je eigenem Mitglied ein Link zum Abonnieren in der Kalender-App."""
+    return render(request, "events/calendar.html", {"rows": calendar.feeds(request.user)})
+
+
+@login_required
+@require_POST
+def calendar_renew(request: HttpRequest, pk: int) -> HttpResponse:
+    feed = get_object_or_404(CalendarFeed, pk=pk, user=request.user)
+    if "confirmed" not in request.POST:  # ohne JavaScript: erst den Dialog zeigen
+        context = {"rows": calendar.feeds(request.user), "confirm_pk": feed.pk}
+        return render(request, "events/calendar.html", context)
+    calendar.regenerate(feed, request.user)
+    messages.success(
+        request,
+        f"Neuer Link für {feed.member.first_name}. Der alte liefert keine Termine mehr; "
+        "abonniere den neuen in deiner Kalender-App und lösche das alte Abo dort.",
+    )
+    return redirect("calendar_subscribe")
+
+
+@login_required
+@require_POST
+def calendar_hint_dismiss(request: HttpRequest) -> HttpResponse:
+    calendar.dismiss_hint(request.user)
+    messages.info(request, "Das Kalender-Abo findest du jederzeit unter „Termine“ im Menü „Weitere Aktionen“.")
+    return redirect("agenda")
+
+
+def calendar_feed(request: HttpRequest, token: str) -> HttpResponse:
+    """Die ICS-Datei für die Kalender-App, ohne Login; der Schlüssel im Link ist der Zugang."""
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
+    feed = calendar.resolve(token)
+    if feed is None:
+        raise Http404
+    calendar.mark_fetched(feed)
+    response = HttpResponse(
+        calendar.render(feed, calendar.title_for(feed)), content_type="text/calendar; charset=utf-8"
+    )
+    response["Content-Disposition"] = 'inline; filename="termine.ics"'
+    response["Cache-Control"] = "private, max-age=900"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @login_required

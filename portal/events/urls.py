@@ -4,6 +4,10 @@ from . import views
 
 urlpatterns = [
     path("termine/", views.agenda, name="agenda"),
+    path("termine/kalender/", views.calendar_subscribe, name="calendar_subscribe"),
+    path("termine/kalender/hinweis/", views.calendar_hint_dismiss, name="calendar_hint_dismiss"),
+    path("termine/kalender/<int:pk>/neu/", views.calendar_renew, name="calendar_renew"),
+    path("kalender/<str:token>.ics", views.calendar_feed, name="calendar_feed"),
     path("trainingstausch/", views.training_swap, name="training_swap"),
     path("q/", views.quick_link, name="quick_link_form"),
     path("q/<str:code>/", views.quick_link, name="quick_link"),

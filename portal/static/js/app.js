@@ -53,7 +53,8 @@
     if (!button) return;
     var field = document.querySelector(button.getAttribute("data-copy-target"));
     if (!field) return;
-    var status = document.querySelector("[data-copy-status]");
+    var box = button.closest(".fieldset");
+    var status = (box && box.querySelector("[data-copy-status]")) || document.querySelector("[data-copy-status]");
     function done(ok) {
       if (status) status.textContent = ok ? "Link in die Zwischenablage kopiert." : "Kopieren nicht möglich – bitte den Link markieren und kopieren.";
     }

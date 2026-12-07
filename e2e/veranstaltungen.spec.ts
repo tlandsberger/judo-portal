@@ -270,6 +270,17 @@ test("Training wiederkehrend anlegen; Elternteil mit zwei Kindern sieht jeden Te
   await first.getByRole("button", { name: /^David für Kindertraining/ }).click();
   await expect(parent.getByText("David ist angemeldet.")).toBeVisible();
   await expectNoA11yViolations(parent);
+
+  // Hinweis auf das Kalender-Abo; je Kind ein eigener Kalender (nicht ausblenden, die Hilfe zeigt ihn)
+  const hint = parent.getByRole("region", { name: "Termine im eigenen Kalender" });
+  await expect(hint.getByRole("button", { name: "Nicht mehr anzeigen" })).toBeVisible();
+  await hint.getByRole("link", { name: "Kalender abonnieren" }).click();
+  await expect(parent.getByRole("heading", { level: 1, name: "Kalender abonnieren" })).toBeVisible();
+  for (const name of ["Termine von Ben", "Termine von David"]) {
+    const card = parent.getByRole("region", { name });
+    await expect(card.getByRole("link", { name: "Abonnieren" })).toHaveAttribute("href", /^webcal:\/\/.+\/kalender\/.+\.ics$/);
+  }
+  await expectNoA11yViolations(parent);
   await parentContext.close();
   await admin.context().close();
 });

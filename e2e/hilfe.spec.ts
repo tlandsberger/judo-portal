@@ -85,6 +85,10 @@ test("Screenshots für die Hilfe", async ({ browser }) => {
     await page.goto("/termine/");
     await expect(page.getByRole("heading", { level: 1, name: "Termine" })).toBeVisible();
   });
+  await shoot(browser, parents, "kalender-abo", async (page) => {
+    await page.goto("/termine/kalender/");
+    await expect(page.getByRole("heading", { level: 1, name: "Kalender abonnieren" })).toBeVisible();
+  });
   await shoot(browser, parents, "anmelden", async (page) => {
     await page.goto("/termine/");
     const href = await page.locator('a[href*="/anmelden/"]').first().getAttribute("href");
