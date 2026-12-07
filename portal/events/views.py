@@ -122,7 +122,10 @@ def event_follow(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
         )
     else:
         messages.info(request, f"{member.first_name} folgt {event.title} nicht mehr.")
-    return redirect(_local_next(request) or reverse("agenda"))
+    target = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(target)
+    return redirect("agenda")
 
 
 # Kalender-Abo (ADR 0032)
@@ -347,10 +350,11 @@ def unregister(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
 def _local_next(request: HttpRequest) -> str:
     """``next`` nur, wenn es eine Adresse im Portal ist (auch ``/\\host`` und ``https://…`` fallen heraus)."""
     target = request.POST.get("next") or request.GET.get("next") or ""
-    ok = target.startswith("/") and url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    )
-    return target if ok else ""
+    if not target.startswith("/"):
+        return ""
+    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return target
+    return ""
 
 
 def _next(request: HttpRequest, occurrence: Occurrence) -> str:
