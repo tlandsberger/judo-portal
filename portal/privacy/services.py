@@ -508,6 +508,10 @@ def export_member(member: Member) -> dict[str, Any]:
                 "-occurrence__starts_at"
             )
         ],
+        "Gefolgte Veranstaltungen": [
+            {"Veranstaltung": f.event.title, "Seit": _value(f.created_at)}
+            for f in member.follows.select_related("event").order_by("created_at")
+        ],
         "Stundensätze": [
             {"Rolle": rate.role.name, "Satz": _value(rate.hourly_rate), "Gültig ab": _value(rate.valid_from)}
             for rate in Rate.objects.filter(member=member).select_related("role")

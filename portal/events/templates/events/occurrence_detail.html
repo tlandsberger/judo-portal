@@ -39,6 +39,7 @@
         <div class="text-sm text-base-content/70">{% if item.team_role %}als {{ item.team_role.name }} eingeteilt{% elif item.status == "registered" %}angemeldet{% if item.participation.weight %} · {{ item.participation.weight|floatformat:1 }} kg{% endif %}{% elif item.status == "waitlist" %}auf der Warteliste{% elif item.status == "cancelled" %}abgemeldet{% elif item.match == 0 %}passt nicht zur Zielgruppe{% else %}nicht angemeldet{% endif %}</div>
         {% if item.blocked_hint %}<p class="mt-1 text-sm">{% include "events/_not_in_group.html" with link=member_link member=member_link.member %}</p>{% endif %}
       </div>
+      {% include "events/_follow.html" with member=member_link.member %}
       {% if item.can_register %}<a class="btn btn-primary btn-sm" href="{% url 'register' occurrence.pk member_link.member.pk %}" aria-label="{{ member_link.member.first_name }} anmelden">Anmelden</a>
       {% elif item.can_unregister %}<form method="post" action="{% url 'unregister' occurrence.pk member_link.member.pk %}">{% csrf_token %}<button class="btn btn-outline btn-sm" aria-label="{{ member_link.member.first_name }} abmelden">Abmelden</button></form>{% endif %}
     </li>

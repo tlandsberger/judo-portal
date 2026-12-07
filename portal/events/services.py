@@ -27,6 +27,7 @@ from . import closures, notices
 from .models import (
     Criteria,
     Event,
+    EventFollow,
     Guest,
     Occurrence,
     OccurrenceTargetGroup,
@@ -1109,12 +1110,30 @@ def remove_schedule_team(entry: ScheduleTeam) -> None:
 # Ansichten
 
 
+def followed_pairs(member_ids: Iterable[int]) -> set[tuple[int, int]]:
+    """(Mitglied, Veranstaltung) für alle Veranstaltungen, denen diese Mitglieder folgen."""
+    return set(EventFollow.objects.filter(member_id__in=list(member_ids)).values_list("member_id", "event_id"))
+
+
+def is_following(member: Member, event: Event) -> bool:
+    return EventFollow.objects.filter(member=member, event=event).exists()
+
+
+def set_follow(member: Member, event: Event, follow: bool) -> None:
+    """Stern setzen oder entfernen; mehrfaches Setzen schadet nicht."""
+    if follow:
+        EventFollow.objects.get_or_create(member=member, event=event)
+    else:
+        EventFollow.objects.filter(member=member, event=event).delete()
+
+
 @dataclass
 class AgendaItem:
     occurrence: Occurrence
     match: Match
     participation: Participation | None = None
     window: str = "open"
+    followed: bool = False  # das Mitglied folgt der Veranstaltung (Stern, ADR 0033)
 
     @property
     def team_role(self) -> ParticipantRole | None:
@@ -1200,6 +1219,7 @@ class AgendaFilter:
 
     matching: bool = True  # „Für mich“: passt zu einem eigenen Mitglied oder es ist eingetragen
     mine: bool = False  # „Nur angemeldete“: ein eigenes Mitglied ist angemeldet, auf der Warteliste oder Übungsleiter
+    followed: bool = False  # „Gefolgt“: ein eigenes Mitglied folgt der Veranstaltung
     no_training: bool = False  # „Ohne Trainings“: alles außer der Veranstaltungsart „Training“
     event: int | None = None  # nur diese Veranstaltung (Schnellzugang per Code)
     end: date | None = None
@@ -1248,6 +1268,7 @@ def agenda(user: Any, flt: AgendaFilter | None = None) -> Agenda:
         ).select_related("role")
     }
     interests = {link.member.pk: {interest.pk for interest in link.member.interests.all()} for link in shown}
+    follows = followed_pairs([link.member.pk for link in shown])
     result = Agenda(several=len(shown) > 1, has_members=bool(links))
     for occurrence in rows:
         state = window(occurrence)
@@ -1257,9 +1278,12 @@ def agenda(user: Any, flt: AgendaFilter | None = None) -> Agenda:
             match = match_occurrence(occurrence, member, interests[member.pk])
             participation = participations.get((occurrence.pk, member.pk))
             active = participation is not None and participation.is_active
-            if active or match != Match.NO or not flt.matching:
-                entry.rows.append(AgendaRow(link, AgendaItem(occurrence, match, participation, state)))
+            followed = (member.pk, occurrence.event_id) in follows
+            if active or followed or match != Match.NO or not flt.matching:
+                entry.rows.append(AgendaRow(link, AgendaItem(occurrence, match, participation, state, followed)))
         if links and not entry.rows:
+            continue
+        if links and flt.followed and not any(row.item.followed for row in entry.rows):
             continue
         if (
             links

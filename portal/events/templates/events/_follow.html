@@ -1,0 +1,6 @@
+{# Stern: das Mitglied folgt der Veranstaltung (ADR 0033); item = AgendaItem, member = Mitglied. #}
+{% with event=item.occurrence.event %}
+<form method="post" action="{% url 'event_follow' item.occurrence.pk member.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="folgen" value="{% if item.followed %}0{% else %}1{% endif %}">
+  <button class="btn btn-ghost btn-sm btn-square" type="submit" aria-pressed="{% if item.followed %}true{% else %}false{% endif %}" aria-label="{{ event.title }} für {{ member.first_name }} folgen" title="{% if item.followed %}{{ member.first_name }} folgt {{ event.title }} – nicht mehr folgen{% else %}{{ event.title }} für {{ member.first_name }} folgen{% endif %}"><i class="bi {% if item.followed %}bi-star-fill text-primary{% else %}bi-star{% endif %} text-lg" aria-hidden="true"></i></button>
+</form>
+{% endwith %}

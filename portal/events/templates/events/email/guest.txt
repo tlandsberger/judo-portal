@@ -1,6 +1,9 @@
 {% autoescape off %}Hallo {{ guest.first_name }},
 
 {{ body }}
+{% if ics %}
+Im Anhang steht der Termin für deinen Kalender (termine.ics); öffne die Datei, um ihn einzutragen. Bei einer Änderung oder Absage kommt eine neue Datei, die den Eintrag ersetzt. Google Kalender übernimmt das nicht immer, prüf dort den Eintrag bitte selbst.
+{% endif %}
 
 {{ url }}
 

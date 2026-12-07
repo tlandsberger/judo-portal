@@ -695,6 +695,7 @@ class AgendaFilterForm(forms.Form):
 
     fuer_mich = forms.BooleanField(label="Für mich", required=False, initial=True)
     angemeldet = forms.BooleanField(label="Nur angemeldete", required=False)
+    gefolgt = forms.BooleanField(label="Gefolgt", required=False)
     ohne_training = forms.BooleanField(label="Ohne Trainings", required=False)
     veranstaltung = forms.ModelChoiceField(queryset=Event.objects.all(), required=False)
 
@@ -702,7 +703,7 @@ class AgendaFilterForm(forms.Form):
         super().__init__(data if data is not None and "f" in data else None)
         self.has_members = bool(links)
         if not links:
-            del self.fields["fuer_mich"], self.fields["angemeldet"]
+            del self.fields["fuer_mich"], self.fields["angemeldet"], self.fields["gefolgt"]
 
     def _value(self, name: str) -> Any:
         if not self.is_bound:
@@ -714,7 +715,7 @@ class AgendaFilterForm(forms.Form):
         """Die Filter-Knöpfe mit Name, Wert, Beschriftung und ob sie gesetzt sind."""
         chips = [
             {"name": name, "value": "1", "label": self.fields[name].label, "checked": bool(self._value(name))}
-            for name in ("fuer_mich", "angemeldet", "ohne_training")
+            for name in ("fuer_mich", "angemeldet", "gefolgt", "ohne_training")
             if name in self.fields
         ]
         event = self._value("veranstaltung")
@@ -727,6 +728,7 @@ class AgendaFilterForm(forms.Form):
         return AgendaFilter(
             matching=bool(self._value("fuer_mich")),
             mine=bool(self._value("angemeldet")),
+            followed=bool(self._value("gefolgt")),
             no_training=bool(self._value("ohne_training")),
             event=event.pk if event else None,
         )

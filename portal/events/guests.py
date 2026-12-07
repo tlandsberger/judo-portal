@@ -23,7 +23,7 @@ from django.utils import timezone
 from portal.accounts.models import User
 from portal.core import audit
 
-from . import services
+from . import calendar, services
 from .models import Event, Guest, Occurrence, Participation, ParticipationStatus
 
 log = logging.getLogger(__name__)
@@ -140,8 +140,12 @@ def confirm(guest: Guest) -> None:
     """Double-Opt-in: Erst jetzt zählen die Anmeldungen (bei vollem Termin: Warteliste)."""
     if guest.confirmed_at:
         return
-    guest.confirmed_at = timezone.now()
-    guest.save(update_fields=["confirmed_at"])
+    now = timezone.now()
+    # Bedingt schreiben: Doppelklick oder Link-Vorabruf bestätigen nur einmal (und schicken eine Mail).
+    if not Guest.objects.filter(pk=guest.pk, confirmed_at__isnull=True).update(confirmed_at=now):
+        guest.refresh_from_db(fields=["confirmed_at"])
+        return
+    guest.confirmed_at = now
     audit.log(
         None, audit.Area.EVENTS, "guest_confirm", f"Gast {guest.display_name} hat die Anmeldung bestätigt", guest=guest
     )
@@ -152,6 +156,7 @@ def confirm(guest: Guest) -> None:
         participation.save(update_fields=["status", "updated_at"])
         if participation.off_target:
             _notify_off_target(participation)
+    transaction.on_commit(lambda: send_welcome(guest))  # mit den Terminen als ICS-Anhang
 
 
 def _notify_off_target(participation: Participation) -> None:
@@ -180,6 +185,8 @@ def add(guest: Guest, occurrence: Occurrence) -> Participation:
     )
     if participation.off_target and guest.confirmed_at:
         _notify_off_target(participation)
+    if guest.confirmed_at:
+        transaction.on_commit(lambda: send_added(participation))
     audit.log(
         None,
         audit.Area.EVENTS,
@@ -270,15 +277,24 @@ def page_url(guest: Guest) -> str:
     return settings.BASE_URL + reverse("guest_page", args=[guest.token])
 
 
-def send_mail(guest: Guest, title: str, body: str) -> None:
-    context = {"guest": guest, "title": title, "body": body, "url": page_url(guest)}
+def send_mail(guest: Guest, title: str, body: str, *, dates: Iterable[Participation] = ()) -> None:
+    """Mail an den Gast; mit ``dates`` hängt ``termine.ics`` für die Kalender-App an (ADR 0033)."""
+    dates = list(dates)
+    context = {"guest": guest, "title": title, "body": body, "url": page_url(guest), "ics": bool(dates)}
     message = EmailMultiAlternatives(
         subject=settings.EMAIL_SUBJECT_PREFIX + title,
         body=render_to_string("events/email/guest.txt", context),
         to=[guest.email],
     )
     message.attach_alternative(render_to_string("events/email/guest.html", context), "text/html")
+    if dates:
+        message.attach("termine.ics", calendar.guest_ics(dates, page_url(guest)), "text/calendar; charset=utf-8")
     message.send()
+
+
+def _active(guest: Guest) -> list[Participation]:
+    rows = guest.participations.filter(status__in=services.ACTIVE).select_related("occurrence__event", "role")
+    return list(rows.order_by("occurrence__starts_at"))
 
 
 def _dates(guest: Guest) -> str:
@@ -299,18 +315,45 @@ def send_confirm_request(guest: Guest) -> None:
 
 
 def send_welcome(guest: Guest) -> None:
+    dates = _active(guest)
+    if dates and all(p.status == ParticipationStatus.WAITLIST for p in dates):
+        subject = f"Warteliste: {guest.event.title}"
+        text = f"Du stehst für {guest.event.title} auf der Warteliste ({_dates(guest)}). Wird ein Platz frei, rückst "
+        text += "du automatisch nach und bekommst eine Mail."
+    else:
+        subject = f"Angemeldet: {guest.event.title}"
+        text = f"Du bist für {guest.event.title} angemeldet ({_dates(guest)})."
+    text += " Über den Link siehst du deine Anmeldung und deine Daten und kannst sie ändern oder absagen."
+    send_mail(guest, subject, text, dates=dates)
+
+
+def send_added(participation: Participation) -> None:
+    """Bestätigung, wenn sich ein bestätigter Gast auf seiner Seite für einen weiteren Termin anmeldet."""
+    guest, occurrence = participation.guest, participation.occurrence
+    if guest is None:
+        return
+    when = f"{timezone.localtime(occurrence.starts_at):%d.%m.%Y um %H:%M} Uhr"
+    waitlist = participation.status == ParticipationStatus.WAITLIST
     send_mail(
         guest,
-        f"Angemeldet: {guest.event.title}",
-        f"Du bist für {guest.event.title} angemeldet ({_dates(guest)}). Über den Link siehst du deine Anmeldung und "
-        "deine Daten und kannst sie ändern oder absagen.",
+        f"{'Warteliste' if waitlist else 'Angemeldet'}: {occurrence.event.title} am "
+        f"{timezone.localtime(occurrence.starts_at):%d.%m.}",
+        f"Du bist für {occurrence.event.title} am {when} "
+        + ("auf der Warteliste. Wird ein Platz frei, rückst du automatisch nach." if waitlist else "angemeldet."),
+        dates=[participation],
     )
 
 
 def notify(occurrence: Occurrence, title: str, body: str) -> None:
     """Absage oder Änderung eines Termins an seine Gäste (per Mail, nach dem Commit)."""
     for guest in services.participant_guests(occurrence):
-        transaction.on_commit(lambda guest=guest: send_mail(guest, title, body))  # type: ignore[misc]
+        transaction.on_commit(lambda guest=guest: _send_change(guest, occurrence, title, body))  # type: ignore[misc]
+
+
+def _send_change(guest: Guest, occurrence: Occurrence, title: str, body: str) -> None:
+    """Absage oder Änderung mit dem aktuellen Stand des Termins im Anhang (gleiche UID ersetzt den Eintrag)."""
+    dates = guest.participations.filter(occurrence=occurrence).select_related("occurrence__event", "role")
+    send_mail(guest, title, body, dates=dates)
 
 
 def run_periodic() -> None:

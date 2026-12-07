@@ -725,3 +725,20 @@ class CalendarHint(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user}: ausgeblendet am {self.dismissed_at:%d.%m.%Y}"
+
+
+class EventFollow(models.Model):
+    """Ein Mitglied folgt einer Veranstaltung (Stern, ADR 0033): ihre Termine stehen unter „Für mich“, im Kalender-Abo
+    unter Vorbehalt, und „Anmeldung offen“ kommt auch ohne passende Zielgruppe, wenn die Anmeldung möglich ist."""
+
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="follows")
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="follows")
+    created_at = models.DateTimeField("Seit", default=timezone.now, editable=False)
+
+    class Meta:
+        verbose_name = "Gefolgte Veranstaltung"
+        verbose_name_plural = "Gefolgte Veranstaltungen"
+        constraints = [models.UniqueConstraint(fields=["member", "event"], name="event_follow_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.member} folgt {self.event}"

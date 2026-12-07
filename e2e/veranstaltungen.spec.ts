@@ -281,6 +281,18 @@ test("Training wiederkehrend anlegen; Elternteil mit zwei Kindern sieht jeden Te
     await expect(card.getByRole("link", { name: "Abonnieren" })).toHaveAttribute("href", /^webcal:\/\/.+\/kalender\/.+\.ics$/);
   }
   await expectNoA11yViolations(parent);
+
+  // Stern: David folgt dem Randori-Lehrgang, der Filter „Gefolgt“ zeigt nur dessen Termine
+  await parent.goto("/termine/");
+  const star = parent.getByRole("button", { name: "Randori-Lehrgang für David folgen" }).first();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await star.click();
+  await expect(parent.getByText("David folgt jetzt Randori-Lehrgang.")).toBeVisible();
+  await expect(parent.getByRole("button", { name: "Randori-Lehrgang für David folgen" }).first()).toHaveAttribute("aria-pressed", "true");
+  await parent.getByRole("checkbox", { name: "Gefolgt" }).check();
+  await expect(parent.getByRole("link", { name: "Kindertraining" })).toHaveCount(0);
+  await expect(parent.getByRole("link", { name: "Randori-Lehrgang" }).first()).toBeVisible();
+  await expectNoA11yViolations(parent);
   await parentContext.close();
   await admin.context().close();
 });

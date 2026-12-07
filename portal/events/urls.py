@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("termine/", views.agenda, name="agenda"),
+    path("termine/<int:pk>/folgen/<int:member_pk>/", views.event_follow, name="event_follow"),
     path("termine/kalender/", views.calendar_subscribe, name="calendar_subscribe"),
     path("termine/kalender/hinweis/", views.calendar_hint_dismiss, name="calendar_hint_dismiss"),
     path("termine/kalender/<int:pk>/neu/", views.calendar_renew, name="calendar_renew"),

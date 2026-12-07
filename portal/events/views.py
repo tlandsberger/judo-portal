@@ -15,6 +15,7 @@ from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
@@ -103,6 +104,28 @@ def agenda(request: HttpRequest) -> HttpResponse:
         "calendar_hint": calendar.show_hint(request.user),
     }
     return render(request, "events/agenda.html", context)
+
+
+@login_required
+@require_POST
+def event_follow(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
+    """Stern an einer Veranstaltung für ein eigenes Mitglied setzen oder entfernen (ADR 0033); ``pk`` ist ein Termin
+    der Veranstaltung, weil Mitglieder nur Termine sehen."""
+    event = get_object_or_404(Occurrence.objects.select_related("event"), pk=pk).event
+    member = _own_member(request, member_pk)
+    follow = request.POST.get("folgen") == "1"
+    services.set_follow(member, event, follow)
+    if follow:
+        messages.success(
+            request,
+            f"{member.first_name} folgt jetzt {event.title}. Die Termine stehen unter „Für mich“ und im Kalender-Abo.",
+        )
+    else:
+        messages.info(request, f"{member.first_name} folgt {event.title} nicht mehr.")
+    target = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(target)
+    return redirect("agenda")
 
 
 # Kalender-Abo (ADR 0032)
@@ -231,7 +254,8 @@ def occurrence_detail(request: HttpRequest, pk: int) -> HttpResponse:
             Participation.objects.filter(occurrence=occurrence, member=link.member).select_related("role").first()
         )
         match = services.match_occurrence(occurrence, link.member)
-        own.append((link, services.AgendaItem(occurrence, match, participation, window)))
+        followed = services.is_following(link.member, occurrence.event)
+        own.append((link, services.AgendaItem(occurrence, match, participation, window, followed)))
     lead = services.can_lead(user, occurrence)
     show_participants = services.can_see_participants(user, occurrence)
     team = services.team(occurrence)
@@ -323,11 +347,18 @@ def unregister(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
     return redirect(_next(request, occurrence))
 
 
-def _next(request: HttpRequest, occurrence: Occurrence) -> str:
+def _local_next(request: HttpRequest) -> str:
+    """``next`` nur, wenn es eine Adresse im Portal ist (auch ``/\\host`` und ``https://…`` fallen heraus)."""
     target = request.POST.get("next") or request.GET.get("next") or ""
-    if target.startswith("/") and not target.startswith("//"):
+    if not target.startswith("/"):
+        return ""
+    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return target
-    return reverse("occurrence_detail", args=[occurrence.pk])
+    return ""
+
+
+def _next(request: HttpRequest, occurrence: Occurrence) -> str:
+    return _local_next(request) or reverse("occurrence_detail", args=[occurrence.pk])
 
 
 # Termin leiten (Abteilungsleitung, Team des Termins)

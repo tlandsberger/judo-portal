@@ -18,12 +18,12 @@
         <span class="min-w-16 font-semibold">{{ row.member.first_name }}</span>
         {% include "events/_status.html" with item=row.item link=row.link %}
         <span class="grow"></span>
-        {% include "events/_action.html" with item=row.item member=row.member %}
+        <div class="flex items-center gap-1">{% include "events/_follow.html" with item=row.item member=row.member %}{% include "events/_action.html" with item=row.item member=row.member %}</div>
       </li>
       {% endfor %}
     </ul>
     {% endif %}
   </div>
-  {% if not several and entry.rows and not occurrence.is_cancelled %}{% with row=entry.rows.0 %}{% include "events/_action.html" with item=row.item member=row.member %}{% endwith %}{% endif %}
+  {% if not several and entry.rows %}{% with row=entry.rows.0 %}<div class="flex items-center gap-1">{% include "events/_follow.html" with item=row.item member=row.member %}{% if not occurrence.is_cancelled %}{% include "events/_action.html" with item=row.item member=row.member %}{% endif %}</div>{% endwith %}{% endif %}
 </li>
 {% endwith %}
