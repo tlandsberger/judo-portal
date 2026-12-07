@@ -259,12 +259,14 @@ def guest_ics(participations: list[Participation], page_url: str, now: datetime 
             lines.append("Auf der Warteliste – du bekommst Bescheid, wenn ein Platz frei wird.")
         if occurrence.note:
             lines.append(occurrence.note)
-        if not occurrence.is_cancelled:
+        if not occurrence.is_cancelled and occurrence.registration_closes > now:  # wie guests.unregister
             closes = timezone.localtime(occurrence.registration_closes)
             lines.append(f"Abmelden bis {closes:%d.%m.%Y, %H:%M} Uhr über deine Seite.")
         lines.append(f"Deine Anmeldung: {page_url}")
         description = "\n\n".join(lines)
-        calendar.add_component(_event(occurrence, uid, summary, description, page_url, now, tentative=False))
+        event = _event(occurrence, uid, summary, description, page_url, now, tentative=False)
+        event.add("sequence", int(now.timestamp()))  # spätere Mail gewinnt, auch wenn eine ältere später ankommt
+        calendar.add_component(event)
     return calendar.to_ical()
 
 

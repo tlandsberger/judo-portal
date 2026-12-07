@@ -8,7 +8,7 @@ from django.urls import reverse
 from icalendar import Calendar
 
 from portal.events import calendar, guests, notices, services
-from portal.events.models import Event, EventFollow, ParticipationStatus, TargetGroup, TargetMode
+from portal.events.models import Event, EventFollow, Guest, ParticipationStatus, TargetGroup, TargetMode
 from portal.events.tests.test_calendar import take_part
 from portal.events.tests.test_guests import DATA
 from portal.privacy import services as privacy
@@ -47,6 +47,9 @@ def test_followed_event_shows_under_for_me_and_filter(client, parent, child):
     gefolgt = client.get(reverse("agenda"), {"f": "1", "fuer_mich": "1", "gefolgt": "1"}).context["page"]
     assert [e.occurrence.event.title for e in gefolgt.object_list] == ["Kreismeisterschaft"]
 
+    for evil in ("/\\evil.example", "https://evil.example/", "//evil.example"):
+        response = client.post(reverse("event_follow", args=[occurrence.pk, child.pk]), {"folgen": "1", "next": evil})
+        assert response.url == reverse("agenda")
     client.post(reverse("event_follow", args=[occurrence.pk, child.pk]), {"folgen": "0"})
     assert not services.is_following(child, event)
 
@@ -129,6 +132,8 @@ def test_guest_mails_carry_ics(client, django_capture_on_commit_callbacks):
 
     with django_capture_on_commit_callbacks(execute=True):
         guests.confirm(guest)
+        guests.confirm(Guest.objects.get(pk=guest.pk))  # Doppelklick: nur eine Mail
+    assert [m.subject.split("] ")[-1] for m in mail.outbox[1:]] == ["Angemeldet: Randori-Lehrgang"]
     welcome = mail.outbox[-1]
     assert welcome.subject.endswith("Angemeldet: Randori-Lehrgang") and "termine.ics" in welcome.body
     entry = vevents(ics_of(welcome))["Randori-Lehrgang"]

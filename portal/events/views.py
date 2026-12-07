@@ -15,6 +15,7 @@ from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
@@ -121,8 +122,7 @@ def event_follow(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
         )
     else:
         messages.info(request, f"{member.first_name} folgt {event.title} nicht mehr.")
-    target = request.POST.get("next", "")
-    return redirect(target if target.startswith("/") and not target.startswith("//") else reverse("agenda"))
+    return redirect(_local_next(request) or reverse("agenda"))
 
 
 # Kalender-Abo (ADR 0032)
@@ -344,11 +344,17 @@ def unregister(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
     return redirect(_next(request, occurrence))
 
 
-def _next(request: HttpRequest, occurrence: Occurrence) -> str:
+def _local_next(request: HttpRequest) -> str:
+    """``next`` nur, wenn es eine Adresse im Portal ist (auch ``/\\host`` und ``https://…`` fallen heraus)."""
     target = request.POST.get("next") or request.GET.get("next") or ""
-    if target.startswith("/") and not target.startswith("//"):
-        return target
-    return reverse("occurrence_detail", args=[occurrence.pk])
+    ok = target.startswith("/") and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return target if ok else ""
+
+
+def _next(request: HttpRequest, occurrence: Occurrence) -> str:
+    return _local_next(request) or reverse("occurrence_detail", args=[occurrence.pk])
 
 
 # Termin leiten (Abteilungsleitung, Team des Termins)

@@ -140,8 +140,12 @@ def confirm(guest: Guest) -> None:
     """Double-Opt-in: Erst jetzt zählen die Anmeldungen (bei vollem Termin: Warteliste)."""
     if guest.confirmed_at:
         return
-    guest.confirmed_at = timezone.now()
-    guest.save(update_fields=["confirmed_at"])
+    now = timezone.now()
+    # Bedingt schreiben: Doppelklick oder Link-Vorabruf bestätigen nur einmal (und schicken eine Mail).
+    if not Guest.objects.filter(pk=guest.pk, confirmed_at__isnull=True).update(confirmed_at=now):
+        guest.refresh_from_db(fields=["confirmed_at"])
+        return
+    guest.confirmed_at = now
     audit.log(
         None, audit.Area.EVENTS, "guest_confirm", f"Gast {guest.display_name} hat die Anmeldung bestätigt", guest=guest
     )
@@ -311,13 +315,16 @@ def send_confirm_request(guest: Guest) -> None:
 
 
 def send_welcome(guest: Guest) -> None:
-    send_mail(
-        guest,
-        f"Angemeldet: {guest.event.title}",
-        f"Du bist für {guest.event.title} angemeldet ({_dates(guest)}). Über den Link siehst du deine Anmeldung und "
-        "deine Daten und kannst sie ändern oder absagen.",
-        dates=_active(guest),
-    )
+    dates = _active(guest)
+    if dates and all(p.status == ParticipationStatus.WAITLIST for p in dates):
+        subject = f"Warteliste: {guest.event.title}"
+        text = f"Du stehst für {guest.event.title} auf der Warteliste ({_dates(guest)}). Wird ein Platz frei, rückst "
+        text += "du automatisch nach und bekommst eine Mail."
+    else:
+        subject = f"Angemeldet: {guest.event.title}"
+        text = f"Du bist für {guest.event.title} angemeldet ({_dates(guest)})."
+    text += " Über den Link siehst du deine Anmeldung und deine Daten und kannst sie ändern oder absagen."
+    send_mail(guest, subject, text, dates=dates)
 
 
 def send_added(participation: Participation) -> None:
