@@ -29,8 +29,6 @@ from .models import Occurrence, Participation, ParticipationStatus
 
 log = logging.getLogger(__name__)
 
-CONFIRM_HOUR = 20
-CONFIRM_MORNING_HOUR = 8
 CONFIRM_LOOKBACK = timedelta(days=3)
 DEADLINE_AHEAD = timedelta(hours=24)
 
@@ -230,22 +228,16 @@ def notify_deadlines(now: datetime | None = None) -> None:
             )
 
 
-def confirm_due(ends_at: datetime) -> datetime:
-    """Erinnerung zum Bestätigen: am Abend des Termins, bei späten Terminen am nächsten Morgen."""
-    end = timezone.localtime(ends_at)
-    evening = end.replace(hour=CONFIRM_HOUR, minute=0, second=0, microsecond=0)
-    if end <= evening:
-        return evening
-    return (end + timedelta(days=1)).replace(hour=CONFIRM_MORNING_HOUR, minute=0, second=0, microsecond=0)
-
-
 def _adjust_url(occurrence: Occurrence) -> str:
     """Formular „Anpassen“ der Stunden; danach zurück zu „Meine Abrechnung“."""
     return reverse("hours_adjust", args=[occurrence.pk]) + "?next=" + reverse("billing_index")
 
 
 def notify_confirm_hours(now: datetime | None = None) -> None:
-    """Abrechnungsrelevante Rollen: am Abend des Termins an das Bestätigen der Stunden erinnern."""
+    """Abrechnungsrelevante Rollen: direkt nach Ende des Termins an das Bestätigen der Stunden erinnern.
+
+    Der Zeitplaner läuft alle 5 Minuten, die Erinnerung kommt also spätestens 5 Minuten nach dem Ende.
+    """
     now = now or timezone.now()
     open_rows = Participation.objects.filter(
         role__is_billable=True,
@@ -258,7 +250,7 @@ def notify_confirm_hours(now: datetime | None = None) -> None:
     for participation in open_rows:
         occurrence = participation.occurrence
         user = services.member_user(participation.member) if participation.member else None
-        if user is None or now < confirm_due(occurrence.ends_at):
+        if user is None:
             continue
         notifications.notify(
             user,
@@ -279,7 +271,7 @@ def handed_over(substitute: Participation, absent: Member, by: User | None) -> N
     """Übertragen oder Vertreten (ADR 0018): wer nicht selbst gehandelt hat, erfährt es sofort.
 
     Nach dem Termin bekommt die Vertretung stattdessen die Bitte, ihre Stunden zu bestätigen (gleicher Schlüssel wie
-    die Abend-Erinnerung, also nur einmal).
+    die Erinnerung nach dem Termin, also nur einmal).
     """
     occurrence = substitute.occurrence
     what = f"{occurrence.event.title} am {_when(occurrence)} als {substitute.role.name}"

@@ -68,7 +68,7 @@ def test_hand_over_afterwards_asks_substitute_to_confirm_once(shift, trainer, be
     assert not Participation.objects.filter(pk=shift.pk).exists()
     sent = SentNotification.objects.get(user=ben_user)
     assert sent.kind == "confirm"
-    # Die Abend-Erinnerung nutzt denselben Schlüssel und kommt nicht noch einmal.
+    # Die Erinnerung nach dem Termin nutzt denselben Schlüssel und kommt nicht noch einmal.
     run(notices.notify_confirm_hours)
     assert SentNotification.objects.filter(user=ben_user).count() == 1
     with pytest.raises(RegistrationError, match="schon als Co-Trainer"):
