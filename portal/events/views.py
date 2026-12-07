@@ -942,13 +942,16 @@ def schedule_team(request: HttpRequest, pk: int, schedule_pk: int) -> HttpRespon
         _errors(request, form)
     else:
         try:
-            services.set_schedule_team(schedule, form.cleaned_data["member"], form.cleaned_data["role"])
+            since = services.set_schedule_team(schedule, form.cleaned_data["member"], form.cleaned_data["role"])
         except RegistrationError as error:
             messages.error(request, str(error))
         else:
-            messages.success(
-                request, f"Feste Übungsleiter für „{schedule}“ gespeichert; kommende Termine übernehmen sie."
-            )
+            if since:
+                text = f"kommende Termine ab {since:%d.%m.%Y} übernehmen sie; davor ist die Rolle noch nicht möglich "
+                text += "(z. B. Stundensatz erst ab diesem Tag)."
+            else:
+                text = "kommende Termine übernehmen sie."
+            messages.success(request, f"Feste Übungsleiter für „{schedule}“ gespeichert; {text}")
     return redirect("event_detail", pk=pk)
 
 

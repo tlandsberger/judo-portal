@@ -66,3 +66,59 @@ def test_occurrence_offers_only_roles_with_rate(client, trainer):
     client.login(email=trainer.email, password=PASSWORD)
     response = client.get(reverse("occurrence_detail", args=[occurrence.pk]))
     assert [r.name for r in response.context["self_roles"]] == ["Co-Trainer"]
+
+
+def _weekly_schedule(event: Event, weeks: int = 8) -> Schedule:
+    today = timezone.localdate()
+    schedule = Schedule.objects.create(
+        event=event,
+        weekday=today.weekday(),
+        start_time=timezone.datetime(2000, 1, 1, 17).time(),
+        end_time=timezone.datetime(2000, 1, 1, 18).time(),
+        valid_from=today + timedelta(days=1),
+        valid_until=today + timedelta(weeks=weeks),
+    )
+    events.generate(schedule)
+    return schedule
+
+
+def test_fixed_trainer_from_the_day_the_rate_starts(trainer):
+    """#114: Stundensatz erst ab einem späteren Tag – fest einteilen geht, die Termine ab dann übernehmen ihn."""
+    event = Event.objects.create(title="Training", event_type=event_type("Training"))
+    schedule = _weekly_schedule(event)
+    member = events.own_member(trainer)
+    days = sorted(timezone.localdate(o.starts_at) for o in schedule.occurrences.all())
+    with pytest.raises(RegistrationError, match="kein Stundensatz"):
+        events.set_schedule_team(schedule, member, role("Trainer"))
+    start = days[3]
+    set_rate(trainer, "Trainer", valid_from=start)
+    assert events.set_schedule_team(schedule, member, role("Trainer")) == start
+    assigned = sorted(
+        timezone.localdate(o.starts_at) for o in schedule.occurrences.filter(participations__member=member)
+    )
+    assert assigned == days[3:]
+    # Später erzeugte Termine übernehmen ihn ebenso, frühere nicht
+    schedule.occurrences.all().delete()
+    events.generate(schedule)
+    assigned = sorted(
+        timezone.localdate(o.starts_at) for o in schedule.occurrences.filter(participations__member=member)
+    )
+    assert assigned == days[3:]
+
+
+def test_create_weekly_event_with_trainer_whose_rate_starts_later(trainer):
+    member = events.own_member(trainer)
+    today = timezone.localdate()
+    set_rate(trainer, "Trainer", valid_from=today + timedelta(weeks=3))
+    event = Event.objects.create(title="Training", event_type=event_type("Training"))
+    weekly = {
+        "weekdays": [today.weekday()],
+        "start_time": timezone.datetime(2000, 1, 1, 17).time(),
+        "end_time": timezone.datetime(2000, 1, 1, 18).time(),
+        "valid_from": today + timedelta(days=1),
+        "valid_until": today + timedelta(weeks=8),
+    }
+    occurrences = events.create_event(event, dates="weekly", weekly=weekly, team=(member, role("Trainer")))
+    with_trainer = [o for o in occurrences if o.participations.filter(member=member).exists()]
+    assert with_trainer and len(with_trainer) < len(occurrences)
+    assert all(o.starts_at.date() >= today + timedelta(weeks=3) for o in with_trainer)

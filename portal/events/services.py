@@ -449,7 +449,10 @@ def apply_schedule_team(occurrence: Occurrence) -> None:
     """Das Standard-Team des Zeitplans in einen Termin übernehmen (bestehende Teilnahmen bleiben)."""
     if occurrence.schedule_id is None:
         return
-    for entry in ScheduleTeam.objects.filter(schedule_id=occurrence.schedule_id).select_related("role"):
+    day = timezone.localdate(occurrence.starts_at)
+    for entry in ScheduleTeam.objects.filter(schedule_id=occurrence.schedule_id).select_related("role", "member"):
+        if role_unavailable(entry.member, entry.role, occurrence.event, day):
+            continue  # z. B. Stundensatz erst ab einem späteren Tag (#114): ab dann übernimmt der Termin den Eintrag
         Participation.objects.get_or_create(
             occurrence=occurrence,
             member_id=entry.member_id,
@@ -1050,9 +1053,8 @@ def create_event(
     ``dates``: „once“ (ein Termin, Team am Termin), „weekly“ (je Wochentag ein Zeitplan mit Standard-Team) oder
     „later“ (nur die Veranstaltung). ``event`` ist gespeichert; schlägt etwas fehl, wird alles zurückgerollt.
     """
-    if team:
-        day = timezone.localdate(once["starts_at"]) if dates == "once" and once else None
-        _check_role(*team, event, day)
+    if team and dates == "once" and once:
+        _check_role(*team, event, timezone.localdate(once["starts_at"]))
     if dates == "once" and once:
         occurrence = Occurrence.objects.create(event=event, **once)
         if team:
@@ -1066,7 +1068,12 @@ def create_event(
             if team:
                 ScheduleTeam.objects.create(schedule=schedule, member=team[0], role=team[1])
             generate(schedule)
-        return list(event.occurrences.all())
+        occurrences = list(event.occurrences.all())
+        if team and not Participation.objects.filter(occurrence__event=event, member=team[0]).exists():
+            # an keinem Termin möglich: Grund vom ersten Termin (oder von heute, falls keiner entstand)
+            first = timezone.localdate(occurrences[0].starts_at) if occurrences else None
+            _check_role(*team, event, first)
+        return occurrences
     return []
 
 
@@ -1075,13 +1082,23 @@ def _future(schedule: Schedule) -> QuerySet[Occurrence]:
 
 
 @transaction.atomic
-def set_schedule_team(schedule: Schedule, member: Member, role: ParticipantRole) -> None:
-    """Standard-Team eines Zeitplans ändern; zukünftige Termine ziehen nach (bestätigte Stunden bleiben)."""
+def set_schedule_team(schedule: Schedule, member: Member, role: ParticipantRole) -> date | None:
+    """Standard-Team eines Zeitplans ändern; zukünftige Termine ziehen nach (bestätigte Stunden bleiben).
+
+    Geprüft wird je Termin an seinem Tag: Gilt z. B. der Stundensatz erst ab Januar, übernehmen die Termine ab
+    Januar den Eintrag (#114). Gibt dann den ersten Tag zurück, ab dem eingeteilt ist; ``None``, wenn alle passen.
+    Passt kein kommender Termin, gibt es den Grund als Fehler.
+    """
     if not role.is_team:
         raise RegistrationError(f"{role.name} ist keine Übungsleiter-Rolle.")
-    _check_role(member, role, schedule.event)
+    future = list(_future(schedule))
+    days = {o.pk: timezone.localdate(o.starts_at) for o in future}
+    fitting = [o for o in future if can_take_role(member, role, schedule.event, days[o.pk])]
+    if not fitting:
+        first = days[future[0].pk] if future else max(schedule.valid_from, timezone.localdate())
+        _check_role(member, role, schedule.event, first)
     ScheduleTeam.objects.update_or_create(schedule=schedule, member=member, defaults={"role": role})
-    for occurrence in _future(schedule):
+    for occurrence in fitting:
         existing = Participation.objects.filter(occurrence=occurrence, member=member).select_related("role").first()
         if existing is None:
             Participation.objects.create(
@@ -1090,6 +1107,7 @@ def set_schedule_team(schedule: Schedule, member: Member, role: ParticipantRole)
         elif existing.role.is_team and not existing.is_confirmed and existing.role_id != role.pk:
             existing.role = role
             existing.save(update_fields=["role", "updated_at"])
+    return days[fitting[0].pk] if fitting and len(fitting) < len(future) else None
 
 
 @transaction.atomic
