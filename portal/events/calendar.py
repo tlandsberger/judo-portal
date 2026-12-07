@@ -4,6 +4,9 @@ Je Benutzer und eigenem Mitglied (eigenes Profil, Kinder unter 18) gibt es einen
 Die Kalender-App ruft ihn selbst in ihrem Takt ab; ein Login ist dafür nicht möglich. Im Abo stehen Anmeldungen,
 auch auf der Warteliste, und Einteilungen als Übungsleiter der letzten 180 Tage und alle kommenden. Abgesagte Termine
 bleiben als „abgesagt“ stehen, abgemeldete verschwinden. Daten anderer Personen stehen nicht darin.
+
+Dazu kommen kommende Termine von Veranstaltungen, denen das Mitglied folgt, als „unter Vorbehalt“ (ADR 0033), und die
+ICS-Anhänge für Mails an externe Teilnehmer.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from portal.core import audit
 from portal.members import services as members
 from portal.members.models import LinkKind, Member
 
-from .models import CalendarFeed, CalendarHint, Participation, ParticipationStatus
+from .models import CalendarFeed, CalendarHint, Occurrence, Participation, ParticipationStatus
 
 PAST_DAYS = 180
 FETCH_MARK = timedelta(hours=1)  # „Zuletzt abgerufen“ höchstens stündlich schreiben, Apps fragen oft öfter
@@ -148,38 +151,120 @@ def _description(participation: Participation, link: str) -> str:
     return "\n\n".join(lines)
 
 
-def render(feed: CalendarFeed, title: str, now: datetime | None = None) -> bytes:
-    """ICS-Datei des Abos. Zeiten in UTC, damit jede Kalender-App sie ohne Zeitzonen-Daten richtig zeigt."""
-    now = now or timezone.now()
+def _host() -> str:
+    return settings.BASE_URL.split("://", 1)[-1].split("/", 1)[0] or "localhost"
+
+
+def _calendar(title: str | None = None) -> Calendar:
     calendar = Calendar()
     calendar.add("prodid", "-//Wedeler TSV Judo//Vereinsportal//DE")
     calendar.add("version", "2.0")
     calendar.add("calscale", "GREGORIAN")
     calendar.add("method", "PUBLISH")
-    calendar.add("x-wr-calname", f"{title} – Wedeler TSV Judo")
-    calendar.add("x-wr-timezone", settings.TIME_ZONE)
-    calendar.add("refresh-interval", timedelta(hours=1), parameters={"VALUE": "DURATION"})
-    calendar.add("x-published-ttl", "PT1H")
-    host = settings.BASE_URL.split("://", 1)[-1].split("/", 1)[0] or "localhost"
-    for participation in entries(feed.member, now):
+    if title:  # nur für Abos; ein Anhang soll sich in den vorhandenen Kalender einfügen
+        calendar.add("x-wr-calname", f"{title} – Wedeler TSV Judo")
+        calendar.add("x-wr-timezone", settings.TIME_ZONE)
+        calendar.add("refresh-interval", timedelta(hours=1), parameters={"VALUE": "DURATION"})
+        calendar.add("x-published-ttl", "PT1H")
+    return calendar
+
+
+def _event(
+    occurrence: Occurrence, uid: str, summary: str, description: str, link: str, now: datetime, *, tentative: bool
+) -> CalendarEvent:
+    """Ein Termin. Zeiten in UTC, damit jede Kalender-App sie ohne Zeitzonen-Daten richtig zeigt.
+
+    Kein LAST-MODIFIED: Verschiebungen ändern die Teilnahme nicht, ein veralteter Wert ließe manche Apps die neue Zeit
+    übergehen. Abos lesen die Datei bei jedem Abruf ganz neu ein.
+    """
+    event = CalendarEvent()
+    event.add("uid", f"{uid}@{_host()}")
+    event.add("dtstamp", now)
+    event.add("dtstart", occurrence.starts_at)
+    event.add("dtend", occurrence.ends_at)
+    event.add("summary", summary)
+    if occurrence.place:
+        event.add("location", occurrence.place)
+    event.add("url", link)
+    event.add("description", description)
+    if occurrence.is_cancelled:
+        event.add("status", "CANCELLED")
+    else:
+        event.add("status", "TENTATIVE" if tentative else "CONFIRMED")
+    event.add("transp", "TRANSPARENT" if occurrence.is_cancelled or tentative else "OPAQUE")
+    return event
+
+
+def _occurrence_link(occurrence: Occurrence) -> str:
+    return settings.BASE_URL + reverse("occurrence_detail", args=[occurrence.pk])
+
+
+def followed(member: Member, exclude: set[int], now: datetime | None = None) -> list[Occurrence]:
+    """Kommende Termine gefolgter Veranstaltungen, für die das Mitglied nicht eingetragen ist."""
+    return list(
+        Occurrence.objects.filter(event__follows__member=member, ends_at__gte=now or timezone.now())
+        .exclude(pk__in=exclude)
+        .select_related("event")
+        .order_by("starts_at")
+    )
+
+
+def _followed_description(occurrence: Occurrence, link: str) -> str:
+    lines = [
+        "Der Termin ist abgesagt." if occurrence.is_cancelled else "Unter Vorbehalt: gefolgt, aber nicht angemeldet."
+    ]
+    if occurrence.note:
+        lines.append(occurrence.note)
+    lines.append(f"Zum Termin: {link}")
+    return "\n\n".join(lines)
+
+
+def render(feed: CalendarFeed, title: str, now: datetime | None = None) -> bytes:
+    """ICS-Datei des Abos: Teilnahmen und, unter Vorbehalt, kommende Termine gefolgter Veranstaltungen (ADR 0033)."""
+    now = now or timezone.now()
+    calendar = _calendar(title)
+    rows = entries(feed.member, now)
+    for participation in rows:
         occurrence = participation.occurrence
-        link = settings.BASE_URL + reverse("occurrence_detail", args=[occurrence.pk])
-        event = CalendarEvent()
+        link = _occurrence_link(occurrence)
         # Je Termin und Mitglied eindeutig; gleich bei allen Benutzern, damit Kalender Doppelungen erkennen.
-        event.add("uid", f"termin-{occurrence.pk}-mitglied-{feed.member_id}@{host}")
-        event.add("dtstamp", now)
-        # Kein LAST-MODIFIED: Verschiebungen ändern die Teilnahme nicht, ein veralteter Wert ließe manche Apps die
-        # neue Zeit übergehen. Abos lesen die Datei bei jedem Abruf ganz neu ein.
-        event.add("dtstart", occurrence.starts_at)
-        event.add("dtend", occurrence.ends_at)
-        event.add("summary", _summary(participation))
-        if occurrence.place:
-            event.add("location", occurrence.place)
-        event.add("url", link)
-        event.add("description", _description(participation, link))
-        event.add("status", "CANCELLED" if occurrence.is_cancelled else "CONFIRMED")
-        event.add("transp", "TRANSPARENT" if occurrence.is_cancelled else "OPAQUE")
-        calendar.add_component(event)
+        uid = f"termin-{occurrence.pk}-mitglied-{feed.member_id}"
+        summary, description = _summary(participation), _description(participation, link)
+        calendar.add_component(_event(occurrence, uid, summary, description, link, now, tentative=False))
+    for occurrence in followed(feed.member, {p.occurrence_id for p in rows}, now):
+        link = _occurrence_link(occurrence)
+        uid = f"termin-{occurrence.pk}-mitglied-{feed.member_id}"
+        title_ = occurrence.event.title
+        summary = f"Abgesagt: {title_}" if occurrence.is_cancelled else f"{title_} (unter Vorbehalt)"
+        description = _followed_description(occurrence, link)
+        calendar.add_component(_event(occurrence, uid, summary, description, link, now, tentative=True))
+    return calendar.to_ical()
+
+
+def guest_ics(participations: list[Participation], page_url: str, now: datetime | None = None) -> bytes:
+    """Anhang für Mails an externe Teilnehmer: ihre Termine, mit Link zu ihrer persönlichen Seite (ohne Login).
+
+    Gleiche UID wie in früheren Mails, damit Kalender-Apps den Eintrag bei Änderung oder Absage ersetzen.
+    """
+    now = now or timezone.now()
+    calendar = _calendar()
+    for participation in participations:
+        occurrence = participation.occurrence
+        uid = f"termin-{occurrence.pk}-gast-{participation.guest_id}"
+        summary = _summary(participation)
+        lines = []
+        if occurrence.is_cancelled:
+            lines.append("Der Termin ist abgesagt.")
+        elif participation.status == ParticipationStatus.WAITLIST:
+            lines.append("Auf der Warteliste – du bekommst Bescheid, wenn ein Platz frei wird.")
+        if occurrence.note:
+            lines.append(occurrence.note)
+        if not occurrence.is_cancelled:
+            closes = timezone.localtime(occurrence.registration_closes)
+            lines.append(f"Abmelden bis {closes:%d.%m.%Y, %H:%M} Uhr über deine Seite.")
+        lines.append(f"Deine Anmeldung: {page_url}")
+        description = "\n\n".join(lines)
+        calendar.add_component(_event(occurrence, uid, summary, description, page_url, now, tentative=False))
     return calendar.to_ical()
 
 

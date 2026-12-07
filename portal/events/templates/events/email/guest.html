@@ -2,5 +2,6 @@
 {% block greeting %}Hallo {{ guest.first_name }}{% endblock %}
 {% block content %}
       <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">{{ body }}</p>
+      {% if ics %}<p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Im Anhang steht der Termin für deinen Kalender (termine.ics); öffne die Datei, um ihn einzutragen. Bei einer Änderung oder Absage kommt eine neue Datei, die den Eintrag ersetzt. Google Kalender übernimmt das nicht immer, prüf dort den Eintrag bitte selbst.</p>{% endif %}
       {% include "email/_button.html" with label="Deine Anmeldung ansehen" %}
 {% endblock %}

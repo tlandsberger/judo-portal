@@ -105,6 +105,26 @@ def agenda(request: HttpRequest) -> HttpResponse:
     return render(request, "events/agenda.html", context)
 
 
+@login_required
+@require_POST
+def event_follow(request: HttpRequest, pk: int, member_pk: int) -> HttpResponse:
+    """Stern an einer Veranstaltung für ein eigenes Mitglied setzen oder entfernen (ADR 0033); ``pk`` ist ein Termin
+    der Veranstaltung, weil Mitglieder nur Termine sehen."""
+    event = get_object_or_404(Occurrence.objects.select_related("event"), pk=pk).event
+    member = _own_member(request, member_pk)
+    follow = request.POST.get("folgen") == "1"
+    services.set_follow(member, event, follow)
+    if follow:
+        messages.success(
+            request,
+            f"{member.first_name} folgt jetzt {event.title}. Die Termine stehen unter „Für mich“ und im Kalender-Abo.",
+        )
+    else:
+        messages.info(request, f"{member.first_name} folgt {event.title} nicht mehr.")
+    target = request.POST.get("next", "")
+    return redirect(target if target.startswith("/") and not target.startswith("//") else reverse("agenda"))
+
+
 # Kalender-Abo (ADR 0032)
 
 
@@ -231,7 +251,8 @@ def occurrence_detail(request: HttpRequest, pk: int) -> HttpResponse:
             Participation.objects.filter(occurrence=occurrence, member=link.member).select_related("role").first()
         )
         match = services.match_occurrence(occurrence, link.member)
-        own.append((link, services.AgendaItem(occurrence, match, participation, window)))
+        followed = services.is_following(link.member, occurrence.event)
+        own.append((link, services.AgendaItem(occurrence, match, participation, window, followed)))
     lead = services.can_lead(user, occurrence)
     show_participants = services.can_see_participants(user, occurrence)
     team = services.team(occurrence)

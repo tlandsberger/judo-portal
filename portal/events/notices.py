@@ -112,7 +112,7 @@ def promoted(participation: Participation) -> None:
     if member is None and participation.guest:
         guest = participation.guest
         body = f"Ein Platz ist frei geworden: Du bist jetzt für {title} am {_when(occurrence)} angemeldet."
-        transaction.on_commit(lambda: guests.send_mail(guest, f"Nachgerückt: {title}", body))
+        transaction.on_commit(lambda: guests.send_mail(guest, f"Nachgerückt: {title}", body, dates=[participation]))
         return
     if member is None:
         return
@@ -135,13 +135,16 @@ def promoted(participation: Participation) -> None:
 def _audience(occurrence: Occurrence, links: list[MemberLink]) -> dict[User, list[tuple[Member, services.Match]]]:
     """Wer zu einem Termin passt und noch nicht angemeldet ist, gruppiert nach Benutzer (Eltern, Mitglied selbst)."""
     taken = set(occurrence.participations.filter(status__in=services.ACTIVE).values_list("member_id", flat=True))
+    # Wer der Veranstaltung folgt, erfährt es auch ohne passende Zielgruppe – wenn er sich selbst anmelden kann.
+    followers = set(occurrence.event.follows.values_list("member_id", flat=True))
+    open_to_all = services.is_recommendation(occurrence)
     audience: dict[User, list[tuple[Member, services.Match]]] = defaultdict(list)
     for link in links:
         member = link.member
         if member.pk in taken or not member.is_active or not link.is_effective():
             continue
         match = services.match_occurrence(occurrence, member)
-        if match != services.Match.NO:
+        if match != services.Match.NO or (member.pk in followers and open_to_all):
             audience[link.user].append((member, match))
     return audience
 
