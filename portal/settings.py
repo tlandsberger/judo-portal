@@ -283,6 +283,7 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if SECURE_COOKIES else "http"
 USERSESSIONS_TRACK_ACTIVITY = True  # „Meine Anmeldung“ zeigt angemeldete Geräte mit letzter Nutzung
 MFA_SUPPORTED_TYPES = ["webauthn"]
 MFA_PASSKEY_LOGIN_ENABLED = True
+MFA_FORMS = {"add_webauthn": "portal.accounts.forms.PasskeyAddForm"}
 MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = DEBUG or env_bool("WEBAUTHN_ALLOW_INSECURE_ORIGIN", False)
 
 LOGGING = {

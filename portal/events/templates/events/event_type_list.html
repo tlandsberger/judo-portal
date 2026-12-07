@@ -5,12 +5,14 @@
 {% block heading %}Veranstaltungsarten{% endblock %}
 {% block primary %}<a class="btn btn-primary" href="{% url 'event_type_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Art anlegen</a>{% endblock %}
 {% block intro %}Training, Wettkampf, Lehrgang … Rollen lassen sich auf bestimmte Arten beschränken.{% endblock %}
+{% block scripts %}{% include "partials/sort_scripts.html" %}{% endblock %}
 {% block page %}
 <section class="card bg-base-100 shadow-sm" aria-labelledby="h-arten"><div class="card-body">
   <h2 class="card-title" id="h-arten">{{ types|length }} Veranstaltungsart{{ types|length|pluralize:"en" }}</h2>
-  {% if types|length > 1 %}<p class="text-sm text-base-content/70">In dieser Reihenfolge stehen die Arten zur Auswahl. Mit den Pfeilen änderst du sie.</p>{% endif %}
+  {% if types|length > 1 %}<p class="text-sm text-base-content/70">In dieser Reihenfolge stehen die Arten zur Auswahl. Ziehe sie am Griff oder nutze die Pfeile.</p>{% endif %}
   <form id="reihenfolge" method="post" action="{% url 'event_type_reorder' %}" hidden>{% csrf_token %}</form>
-  <ul class="list">
+  {% include "partials/sort_status.html" %}
+  <ul class="list" data-sortable-url="{% url 'event_type_reorder' %}">
     {% for event_type in types %}
     <li class="list-row items-center px-0" id="sort-{{ event_type.pk }}">
       <div class="list-col-grow">
@@ -18,6 +20,8 @@
         <div class="text-sm text-base-content/70">{{ event_type.count }} Veranstaltung{{ event_type.count|pluralize:"en" }}{% if not event_type.is_active %} · inaktiv{% endif %}</div>
       </div>
       {% include "partials/sort_buttons.html" with pk=event_type.pk name=event_type.name %}
+      {% url 'event_type_delete' event_type.pk as delete_url %}{% url 'event_type_list' as list_url %}
+      {% include "partials/row_delete.html" with pk=event_type.pk name=event_type.name kind="Veranstaltungsart" url=delete_url list_url=list_url blocked=event_type.blocked_text confirm=confirm_delete %}
     </li>
     {% endfor %}
   </ul>

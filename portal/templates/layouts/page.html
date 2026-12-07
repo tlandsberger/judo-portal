@@ -17,8 +17,9 @@ ein echter Menüeintrag.
 <div class="mx-auto {% if width == 'wide' %}w-full{% elif width == 'narrow' %}max-w-2xl{% else %}max-w-3xl{% endif %}">
   <header class="mb-6">
     {% if back_url %}<a href="{{ back_url }}" class="link link-hover mb-3 inline-flex items-center gap-1 text-sm"><i class="bi bi-arrow-left" aria-hidden="true"></i> {% block back_label %}{% endblock %}</a>{% endif %}
-    <div class="flex items-center gap-2">
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+    <div class="flex flex-wrap items-center gap-2">
+      {# Mindestbreite für den Titel: Wird es enger, rutschen Hauptaktion und Menü eine Zeile tiefer (Issue #104). #}
+      <div class="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-x-2 gap-y-1">
         <h1 class="text-3xl font-bold">{% block heading %}{% endblock %}</h1>
         {% block heading_extra %}{% endblock %}
       </div>

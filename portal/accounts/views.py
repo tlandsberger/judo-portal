@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from typing import Any
+from urllib.parse import urlencode
+
 from allauth.mfa.models import Authenticator
+from allauth.mfa.webauthn.internal import flows as webauthn_flows
+from allauth.mfa.webauthn.views import AddWebAuthnView, EditWebAuthnView
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -8,6 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -329,3 +335,36 @@ def toggle_active(request: HttpRequest, pk: int) -> HttpResponse:
         audit.log(actor, audit.Area.USERS, "active", f"{target_user.display_name} {state}", user=target_user)
         messages.success(request, f"{target_user.display_name} {state}.")
     return redirect("edit_user", pk=target_user.pk)
+
+
+class PasskeyAddView(AddWebAuthnView):
+    """Passkey anlegen, danach direkt zum Namen: vorbefüllt nach Passwortmanager bzw. Gerät, optional überschreiben."""
+
+    def form_valid(self, form: Any) -> HttpResponse:
+        authenticator, _ = webauthn_flows.add_authenticator(
+            self.request, name=form.cleaned_data["name"], credential=form.cleaned_data["credential"]
+        )
+        query = urlencode({"neu": "1", "next": _passkey_next(self.request)})
+        return redirect(reverse("mfa_edit_webauthn", args=[authenticator.pk]) + "?" + query)
+
+
+class PasskeyEditView(EditWebAuthnView):
+    """Passkey benennen (direkt nach dem Anlegen) bzw. umbenennen."""
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {
+            **super().get_context_data(**kwargs),
+            "is_new": "neu" in self.request.GET,
+            "next_url": _passkey_next(self.request),
+        }
+
+    def get_success_url(self) -> str:
+        return _passkey_next(self.request) if "next" in self.request.POST else reverse("mfa_list_webauthn")
+
+
+def _passkey_next(request: HttpRequest) -> str:
+    """Wohin es nach dem Benennen geht: zurück zur aufrufenden Seite (z. B. Einrichtung), sonst „Meine Anmeldung“."""
+    target = request.POST.get("next") or request.GET.get("next") or ""
+    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return target
+    return reverse("security")

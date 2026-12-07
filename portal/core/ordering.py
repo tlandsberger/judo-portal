@@ -1,7 +1,9 @@
-"""Reihenfolge von Katalogwerten (Veranstaltungsarten, Rollen, Interessen …) per Pfeil in der Liste.
+"""Reihenfolge von Katalogwerten (Veranstaltungsarten, Rollen, Interessen …) per Pfeil oder Ziehen in der Liste.
 
 Die Modelle haben ein Zahlenfeld für die Reihenfolge und sortieren in ``Meta.ordering`` danach. Neue Einträge kommen
 ans Ende; beim Verschieben werden die Werte auf 1 … n neu durchnummeriert, damit gleiche Werte (früher 0) verschwinden.
+Mit JavaScript schickt ``sortable-list.js`` die komplette neue Reihenfolge (``order``), ohne schickt der Pfeil-Knopf
+``up`` bzw. ``down``.
 """
 
 from __future__ import annotations
@@ -45,8 +47,36 @@ def move(model: type[models.Model], field: str, pk: int, step: int) -> bool:
         return True
 
 
+def set_order(model: type[models.Model], field: str, pks: list[int]) -> None:
+    """Die Reihenfolge komplett setzen: 1 … n in der Reihenfolge von ``pks``.
+
+    Unbekannte und doppelte IDs werden ignoriert, fehlende Einträge kommen in ihrer bisherigen Reihenfolge hinten dran.
+    Wiederholtes Senden derselben Liste ändert nichts.
+    """
+    with transaction.atomic():
+        current = list(model._default_manager.values_list("pk", flat=True))
+        known = set(current)
+        wanted: list[int] = []
+        for pk in pks:
+            if pk in known and pk not in wanted:
+                wanted.append(pk)
+        wanted += [pk for pk in current if pk not in wanted]
+        objects = model._default_manager.in_bulk(wanted)
+        changed = []
+        for position, key in enumerate(wanted, start=1):
+            obj = objects[key]
+            if getattr(obj, field) != position:
+                setattr(obj, field, position)
+                changed.append(obj)
+        model._default_manager.bulk_update(changed, [field])
+
+
 def handle(request: HttpRequest, model: type[models.Model], field: str, list_url: str) -> HttpResponse:
-    """POST der Pfeil-Knöpfe (``up`` bzw. ``down`` mit der ID); zurück zur Liste an die verschobene Zeile."""
+    """POST der Liste: ``order`` (alle IDs, per JavaScript) antwortet mit 204; ``up``/``down`` (Pfeile ohne JavaScript)
+    mit Weiterleitung zurück zur Liste an die verschobene Zeile."""
+    if "order" in request.POST:
+        set_order(model, field, [int(value) for value in request.POST.getlist("order") if value.isdigit()])
+        return HttpResponse(status=204)
     step, value = (-1, request.POST.get("up")) if "up" in request.POST else (1, request.POST.get("down"))
     obj = get_object_or_404(model, pk=value if str(value).isdigit() else None)
     if move(model, field, obj.pk, step):

@@ -3,13 +3,17 @@ import { ADMIN_STATE, ensureYouthGroup, freshNotificationPermission, importMembe
 
 // Visuelle Regressionstests: fangen ungewollte Änderungen am Erscheinungsbild ab (z. B. durch Updates).
 // Neue Referenzbilder: siehe e2e/README.md (--update-snapshots im Playwright-Container).
-const viewports = { desktop: { width: 1280, height: 900 }, handy: { width: 390, height: 844 } };
+// „handy“ mit Touch-Emulation: Die feste Aktionsleiste unten gilt nur für schmale Touch-Geräte (#104).
+const viewports = {
+  desktop: { viewport: { width: 1280, height: 900 } },
+  handy: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+};
 
 for (const scheme of ["light", "dark"] as const) {
-  for (const [device, viewport] of Object.entries(viewports)) {
+  for (const [device, emulation] of Object.entries(viewports)) {
     const name = `${device}-${scheme === "light" ? "hell" : "dunkel"}`;
     test.describe(name, () => {
-      test.use({ colorScheme: scheme, viewport });
+      test.use({ colorScheme: scheme, ...emulation });
 
       test("Anmeldeseite", async ({ page }) => {
         await page.goto("/anmeldung/login/");
@@ -18,7 +22,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
 
       test("Startseite", async ({ browser }) => {
-        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, viewport });
+        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, ...emulation });
         await freshNotificationPermission(context);
         const page = await context.newPage();
         await page.goto("/");
@@ -30,7 +34,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
 
       test("Bausteine", async ({ browser }) => {
-        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, viewport });
+        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, ...emulation });
         const page = await context.newPage();
         await page.goto("/bausteine/");
         await page.evaluate(() => document.fonts.ready);
@@ -39,7 +43,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
 
       test("Mitgliederliste", async ({ browser }) => {
-        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, viewport });
+        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, ...emulation });
         const page = await context.newPage();
         await importMembers(page);
         await page.goto("/mitglieder/");
@@ -49,7 +53,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
 
       test("Zielgruppen-Vorlagen", async ({ browser }) => {
-        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, viewport });
+        const context = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme, ...emulation });
         const page = await context.newPage();
         await importMembers(page);
         await ensureYouthGroup(page);

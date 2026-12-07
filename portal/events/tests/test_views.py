@@ -366,7 +366,7 @@ def test_create_event_once_and_validation(client, head, trainer):
 
 
 def test_open_and_delete_from_the_entry(client, head):
-    """Titel öffnet Zeitplan bzw. Interesse; gelöscht wird erst dort, nicht in der Liste (ADR 0017)."""
+    """Titel öffnet Zeitplan bzw. Interesse; Zeitpläne löscht man dort, Interessen auch per Mülleimer."""
     from .test_schedules import schedule
 
     event = Event.objects.create(title="Training U12")
@@ -382,7 +382,7 @@ def test_open_and_delete_from_the_entry(client, head):
     )
     listing = client.get(reverse("interest_list")).content.decode()
     assert f'href="{reverse("interest_edit", args=[interest.pk])}"' in listing
-    assert reverse("interest_delete", args=[interest.pk]) not in listing
+    assert reverse("interest_delete", args=[interest.pk]) in listing  # Mülleimer mit Rückfrage
     assert (
         reverse("interest_delete", args=[interest.pk])
         in client.get(reverse("interest_edit", args=[interest.pk])).content.decode()

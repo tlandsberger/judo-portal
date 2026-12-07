@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 
 from portal.accounts.models import User
 from portal.accounts.permissions import role_required
-from portal.core import audit, ordering
+from portal.core import audit, ordering, usage
 from portal.members import services as members
 from portal.members.models import Member
 
@@ -1054,8 +1054,19 @@ def event_guest_link(request: HttpRequest, pk: int) -> HttpResponse:
 
 @role_required(*MANAGE_EVENTS)
 def event_type_list(request: HttpRequest) -> HttpResponse:
-    types = EventType.objects.annotate(count=Count("events")).order_by("order", "name")
-    return render(request, "events/event_type_list.html", {"types": types})
+    types: list[Any] = list(
+        EventType.objects.annotate(
+            count=Count("events", distinct=True), role_count=Count("roles", distinct=True)
+        ).order_by("order", "name")
+    )
+    for event_type in types:
+        parts = []
+        if event_type.count:
+            parts.append(usage.count_label(event_type.count, "Veranstaltung", "Veranstaltungen"))
+        if event_type.role_count:
+            parts.append(usage.count_label(event_type.role_count, "Rolle", "Rollen"))
+        event_type.blocked_text = usage.blocked_text(parts, "sie") if parts else ""
+    return render(request, "events/event_type_list.html", {"types": types, "confirm_delete": usage.confirm_pk(request)})
 
 
 @require_POST
@@ -1079,9 +1090,16 @@ def event_type_edit(request: HttpRequest, pk: int | None = None) -> HttpResponse
 @role_required(*MANAGE_EVENTS)
 def event_type_delete(request: HttpRequest, pk: int) -> HttpResponse:
     event_type = get_object_or_404(EventType, pk=pk)
-    if event_type.events.exists() or event_type.roles.exists():
-        messages.error(request, f"„{event_type.name}“ wird noch verwendet. Du kannst die Art deaktivieren.")
-        return redirect("event_type_edit", pk=pk)
+    if ask := usage.ask_first(request, "event_type_list", event_type.pk):
+        return ask
+    parts = []
+    if count := event_type.events.count():
+        parts.append(usage.count_label(count, "Veranstaltung", "Veranstaltungen"))
+    if count := event_type.roles.count():
+        parts.append(usage.count_label(count, "Rolle", "Rollen"))
+    if parts:
+        messages.error(request, usage.blocked_message(event_type.name, parts, "sie"))
+        return redirect("event_type_list") if usage.came_from_list(request) else redirect("event_type_edit", pk=pk)
     event_type.delete()
     messages.success(request, f"Veranstaltungsart „{event_type.name}“ gelöscht.")
     return redirect("event_type_list")
@@ -1089,12 +1107,20 @@ def event_type_delete(request: HttpRequest, pk: int) -> HttpResponse:
 
 @role_required(*MANAGE_EVENTS)
 def role_list(request: HttpRequest) -> HttpResponse:
-    roles = ParticipantRole.objects.prefetch_related("event_types")
+    roles = list(ParticipantRole.objects.prefetch_related("event_types"))
+    in_use = services.role_usage()
+    for role in roles:
+        parts = in_use.get(role.pk, [])
+        role.blocked_text = usage.blocked_text(parts, "sie") if parts else ""  # type: ignore[attr-defined]
     restricted = {value for role in roles if role.is_team for value in role.user_roles}
     return render(
         request,
         "events/role_list.html",
-        {"roles": roles, "without_member": services.users_without_member(restricted)},
+        {
+            "roles": roles,
+            "without_member": services.users_without_member(restricted),
+            "confirm_delete": usage.confirm_pk(request),
+        },
     )
 
 
@@ -1123,9 +1149,11 @@ def role_edit(request: HttpRequest, pk: int | None = None) -> HttpResponse:
 @role_required(*MANAGE_EVENTS)
 def role_delete(request: HttpRequest, pk: int) -> HttpResponse:
     role = get_object_or_404(ParticipantRole, pk=pk)
-    if role.is_default or role.participations.exists() or ScheduleTeam.objects.filter(role=role).exists():
-        messages.error(request, f"„{role.name}“ wird noch verwendet. Du kannst die Rolle deaktivieren.")
-        return redirect("role_edit", pk=pk)
+    if ask := usage.ask_first(request, "role_list", role.pk):
+        return ask
+    if parts := services.role_usage().get(role.pk):
+        messages.error(request, usage.blocked_message(role.name, parts, "sie"))
+        return redirect("role_list") if usage.came_from_list(request) else redirect("role_edit", pk=pk)
     role.delete()
     messages.success(request, f"Rolle „{role.name}“ gelöscht.")
     return redirect("role_list")

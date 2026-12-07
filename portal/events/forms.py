@@ -7,7 +7,7 @@ from django.db import models
 from django.utils import formats, timezone
 
 from portal.accounts.models import Role
-from portal.members.forms import DateInput, WeightInput
+from portal.members.forms import ActiveInterestsMixin, DateInput, WeightInput
 from portal.members.models import Gender, Member
 
 from .attachments import ACCEPT
@@ -30,9 +30,12 @@ from .services import AgendaFilter
 
 
 class DateTimeInput(forms.DateTimeInput):
+    """Datum mit Uhrzeit. Die Obergrenze hält das Jahr bei vier Stellen, sonst nimmt Chrome bis zu sechs an (#105)."""
+
     input_type = "datetime-local"
 
     def __init__(self, **kwargs: Any) -> None:
+        kwargs["attrs"] = {"max": "9999-12-31T23:59", **(kwargs.get("attrs") or {})}
         super().__init__(format="%Y-%m-%dT%H:%M", **kwargs)
 
 
@@ -60,7 +63,7 @@ CRITERIA_WIDGETS = {
 }
 
 
-class CriteriaForm(forms.ModelForm):
+class CriteriaForm(ActiveInterestsMixin, forms.ModelForm):
     """Kriterien einer Zielgruppe oder Vorlage, mit Prüfung von/bis."""
 
     layout = (("min_age", "max_age"), ("min_weight", "max_weight"), ("min_grade", "max_grade"))
@@ -72,6 +75,10 @@ class CriteriaForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         help_text="Nichts ausgewählt heißt: alle.",
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.limit_interests()
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}

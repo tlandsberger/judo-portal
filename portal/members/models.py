@@ -63,6 +63,9 @@ class Interest(models.Model):
 
     name = models.CharField("Name", max_length=50, unique=True)
     position = models.PositiveSmallIntegerField("Reihenfolge", default=0)
+    is_active = models.BooleanField(
+        "Aktiv", default=True, help_text="Inaktive Interessen stehen nicht mehr zur Auswahl."
+    )
 
     class Meta:
         verbose_name = "Interesse"

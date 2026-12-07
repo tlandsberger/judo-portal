@@ -8,6 +8,7 @@ const files = {
   "bootstrap-icons/font/fonts/bootstrap-icons.woff2": "bootstrap-icons/fonts/bootstrap-icons.woff2",
   "bootstrap-icons/font/fonts/bootstrap-icons.woff": "bootstrap-icons/fonts/bootstrap-icons.woff",
   "htmx.org/dist/htmx.min.js": "htmx/htmx.min.js",
+  "sortablejs/Sortable.min.js": "sortablejs/Sortable.min.js",
 };
 
 rmSync(target, { recursive: true, force: true });

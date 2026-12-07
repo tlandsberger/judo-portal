@@ -19,7 +19,7 @@ from django.db.models import Q, QuerySet
 from django.utils import formats, timezone
 
 from portal.accounts.models import Role, User
-from portal.core import audit
+from portal.core import audit, usage
 from portal.members import services as members
 from portal.members.models import LinkKind, Member, MemberLink, grade_rank
 
@@ -1383,3 +1383,15 @@ def participant_users(occurrence: Occurrence) -> set[User]:
 
 def participant_guests(occurrence: Occurrence) -> list[Guest]:
     return [p.guest for p in occurrence.participations.filter(status__in=ACTIVE).select_related("guest") if p.guest]
+
+
+def role_usage() -> dict[int, list[str]]:
+    """Was das Löschen einer Rolle verhindert, je Rolle: Standardrolle bei Anmeldung und alle geschützten Verweise.
+
+    Die geschützten Verweise (Teilnahmen, feste Übungsleiter, Stundensätze der Abrechnung) kommen generisch aus den
+    ``PROTECT``-Beziehungen, damit ``events`` die Abrechnung nicht importieren muss.
+    """
+    result = {pk: list(parts) for pk, parts in usage.protected_usage(ParticipantRole).items()}
+    for pk in ParticipantRole.objects.filter(is_default=True).values_list("pk", flat=True):
+        result.setdefault(pk, []).insert(0, "Rolle bei Anmeldung")
+    return result

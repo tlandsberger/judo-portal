@@ -62,8 +62,13 @@ test.describe("Einladung", () => {
     await expectNoA11yViolations(page);
 
     await page.getByRole("link", { name: "Hinzufügen", exact: true }).click();
-    await page.getByLabel("Name").fill("Testgerät");
     await page.getByRole("button", { name: "Passkey anlegen" }).click();
+    // Danach benennen: vorbefüllt (der virtuelle Passkey schickt keine Kennung, also nach dem Gerät), überschreibbar.
+    await expect(page.getByRole("heading", { name: "Passkey eingerichtet" })).toBeVisible();
+    await expect(page.getByLabel("Name")).toHaveValue(/^Passkey/);
+    await expectNoA11yViolations(page);
+    await page.getByLabel("Name").fill("Testgerät");
+    await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("1 Passkey eingerichtet.")).toBeVisible();
 
     await logout(page);

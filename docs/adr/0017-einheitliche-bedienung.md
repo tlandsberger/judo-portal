@@ -38,6 +38,9 @@ Karte: Zurück-Link, Titel mit Hilfe oder Badges, rechts die Aktionen, darunter 
 - **Am Handy steht die Hauptaktion unten** in der Aktionsleiste (`.action-bar` in `portal/assets/app.css`): fest
   am unteren Rand über die ganze Breite, immer an derselben Stelle und mit dem Daumen erreichbar. Oben bleiben nur
   Titel und ⋯, nichts bricht um. Ab `md` steht sie im Kopf bzw. am Formularende.
+  - Nachtrag Dezember 2026 (Issue #104): „Handy“ heißt schmal **und** Touch (`pointer: coarse`). Ein schmales
+    Browserfenster am PC behält die Aktion im Kopf; wird es dort zu eng, rutschen Aktion und ⋯ eine Zeile unter den
+    Titel.
 - **Formulare** (eines je Seite) legen „Speichern“ und „Abbrechen“ in eine `.action-bar`; am Handy steht
   „Abbrechen“ links, die Hauptaktion rechts. Kleinere Formulare in Abschnitten (Telefon, Hinweis, Satz eintragen)
   bleiben normale Buttons im Abschnitt.

@@ -110,7 +110,7 @@ test("Seitenleiste am Handy: öffnet über das Menü und schließt mit Escape", 
 });
 
 test("Hauptaktion am Handy verdeckt den Footer nicht", async ({ browser }) => {
-  const context = await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.goto("/verwaltung/benutzer/einladen/");
   const footer = page.locator("footer");
@@ -120,6 +120,18 @@ test("Hauptaktion am Handy verdeckt den Footer nicht", async ({ browser }) => {
   const barBox = await page.locator(".action-bar").boundingBox();
   expect(footerBox && barBox).toBeTruthy();
   expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(barBox!.y + 1);
+  await context.close();
+});
+
+test("Schmales Fenster am PC: Hauptaktion bleibt im Seitenkopf (#104)", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 700, height: 800 } });
+  const page = await context.newPage();
+  await page.goto("/mitglieder/");
+  const bar = page.locator(".action-bar");
+  await expect(bar).toHaveCSS("position", "static");
+  const titleBox = await page.getByRole("heading", { level: 1 }).boundingBox();
+  const barBox = await bar.boundingBox();
+  expect(barBox!.y).toBeLessThan(titleBox!.y + 2 * titleBox!.height);
   await context.close();
 });
 
