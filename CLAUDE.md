@@ -97,6 +97,8 @@ In der Cloud-Umgebung von Claude Code:
 - **Datenschutz:** Wer personenbezogene Daten ändert, protokolliert das mit `portal.core.audit.log` (bei Feldern mit
   `snapshot`/`diff`; ADR 0015). Auskunft und Löschen nur über `portal/privacy/services.py`; neue Daten zu Mitgliedern
   oder Benutzern dort in `export_*` aufnehmen und beim Löschen mitnehmen.
+- **Technische Verwaltung:** jedes neue Modell in der `admin.py` seiner App registrieren, abgeleitet von
+  `portal.core.admin.PortalAdmin` (protokolliert Änderungen); Tokens und Schlüssel als `secret_fields` (ADR 0035).
 - **Benachrichtigungen:** Tägliches nur über `portal.notifications.services.notify` (Push-Benachrichtigung, sonst Mail; Schlüssel je
   Anlass, damit nichts doppelt rausgeht). Einladung, Anmeldecode, Sicherheit des Zugangs und neue Verknüpfungen
   immer direkt per Mail (ADR 0011). Gäste haben keinen Benutzer: alles an sie per Mail über

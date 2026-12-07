@@ -14,6 +14,7 @@ class Area(models.TextChoices):
     EVENTS = "events", "Termine"
     BILLING = "billing", "Abrechnung"
     PRIVACY = "privacy", "Datenschutz"
+    ADMIN = "admin", "Technische Verwaltung"
 
 
 class AuditEntry(models.Model):
