@@ -7,17 +7,17 @@ from typing import Any
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
-from django.db import transaction
-from django.db.models import QuerySet
+from django.db import models, transaction
+from django.db.models import Count, Q, QuerySet
 from django.template.loader import render_to_string
 from django.urls import reverse
 
 from portal.accounts import services as accounts
 from portal.accounts.models import Invitation, Role, User
 from portal.accounts.signals import LinkedMember
-from portal.core import audit
+from portal.core import audit, usage
 
-from .models import ADULT_AGE, LinkKind, Member, MemberLink, PendingLink
+from .models import ADULT_AGE, Interest, LinkKind, Member, MemberLink, PendingLink
 
 log = logging.getLogger(__name__)
 
@@ -283,3 +283,48 @@ def record_change(member: Member, before: dict[str, Any] | None, by: User | None
             member=member,
             changes=changes,
         )
+
+
+# Interessen: Auswahl und „wird noch verwendet“
+
+
+def selectable_interests(selected: Any = ()) -> QuerySet[Interest]:
+    """Interessen zur Auswahl: die aktiven und die schon gewählten (damit eine Deaktivierung nichts wegnimmt)."""
+    return Interest.objects.filter(Q(is_active=True) | Q(pk__in=list(selected)))
+
+
+def interests_with_usage() -> QuerySet[Interest]:
+    """Alle Interessen mit Zählungen: ``member_count`` und ``group_count`` (Zielgruppen, Vorlagen, Termin-Zielgruppen).
+
+    Die Zielgruppen-Modelle gehören zu ``events``; hier werden sie über die Rückwärtsbeziehungen gezählt, damit
+    ``members`` sie nicht importieren muss.
+    """
+    queryset = Interest.objects.annotate(member_count=Count("members", distinct=True))
+    group_counts = [
+        Count(rel.name, distinct=True)
+        for rel in Interest._meta.related_objects
+        if rel.many_to_many and rel.get_accessor_name() != "members"
+    ]
+    total: Any = models.Value(0)
+    for index, count in enumerate(group_counts):
+        queryset = queryset.annotate(**{f"group_count_{index}": count})
+        total = total + models.F(f"group_count_{index}")
+    # Gruppierte Abfragen ignorieren Meta.ordering, deshalb die Reihenfolge ausdrücklich (wie Interest.Meta.ordering)
+    total_count = models.ExpressionWrapper(total, output_field=models.IntegerField())
+    return queryset.annotate(group_count=total_count).order_by("position", "name")
+
+
+def interest_usage(interest: Interest) -> list[str]:
+    """Wofür ein Interesse noch gebraucht wird, zum Beispiel ``["3 Mitglieder", "2 Zielgruppen"]``. Leer: löschbar."""
+    row = interests_with_usage().get(pk=interest.pk)
+    return usage_parts(row)
+
+
+def usage_parts(row: Any) -> list[str]:
+    """Texte aus den Zählungen eines Eintrags von ``interests_with_usage``."""
+    parts = []
+    if row.member_count:
+        parts.append(usage.count_label(row.member_count, "Mitglied", "Mitglieder"))
+    if row.group_count:
+        parts.append(usage.count_label(row.group_count, "Zielgruppe", "Zielgruppen"))
+    return parts

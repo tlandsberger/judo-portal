@@ -4,6 +4,7 @@ from typing import Any
 
 from django import forms
 
+from . import services
 from .models import Interest, LinkKind, Member
 
 
@@ -24,7 +25,20 @@ class WeightInput(forms.TextInput):
         super().__init__(attrs={"inputmode": "decimal", "autocomplete": "off"}, **kwargs)
 
 
-class MemberForm(forms.ModelForm):
+class ActiveInterestsMixin:
+    """Beim Feld „interests“ nur aktive Interessen anbieten; schon gewählte inaktive bleiben sichtbar und erhalten."""
+
+    fields: dict[str, Any]
+    instance: Any
+
+    def limit_interests(self) -> None:
+        if "interests" not in self.fields:
+            return
+        selected = list(self.instance.interests.values_list("pk", flat=True)) if self.instance.pk else []
+        self.fields["interests"].queryset = services.selectable_interests(selected)
+
+
+class MemberForm(ActiveInterestsMixin, forms.ModelForm):
     """Alle Daten eines Mitglieds (Abteilungsleitung)."""
 
     layout = (
@@ -64,8 +78,12 @@ class MemberForm(forms.ModelForm):
     def clean_member_number(self) -> str | None:
         return (self.cleaned_data.get("member_number") or "").strip() or None
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.limit_interests()
 
-class SelfServiceForm(forms.ModelForm):
+
+class SelfServiceForm(ActiveInterestsMixin, forms.ModelForm):
     """Was Mitglieder und Eltern selbst pflegen: Kontakt- und Judo-Daten."""
 
     layout = (("email", "phone"), ("grade", "weight"))
@@ -80,6 +98,10 @@ class SelfServiceForm(forms.ModelForm):
             "interests": forms.CheckboxSelectMultiple(),
         }
         help_texts = {"interests": "Danach zeigt dir das Portal passende Veranstaltungen."}
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.limit_interests()
 
 
 class AccessForm(forms.Form):
@@ -111,7 +133,7 @@ class ImportForm(forms.Form):
 class InterestForm(forms.ModelForm):
     class Meta:
         model = Interest
-        fields = ("name",)
+        fields = ("name", "is_active")
 
 
 class ChildAccessForm(forms.Form):

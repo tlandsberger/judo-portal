@@ -14,6 +14,7 @@
     "bootstrap-icons": "1.13.2",
     "daisyui": "5.8.3",
     "htmx.org": "2.0.11",
+    "sortablejs": "1.15.6",
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {

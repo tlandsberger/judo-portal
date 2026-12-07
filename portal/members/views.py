@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from portal.accounts import services as accounts
 from portal.accounts.permissions import MANAGE_USERS, role_required
-from portal.core import audit, ordering
+from portal.core import audit, ordering, usage
 
 from . import child_access, csv_import, services
 from .forms import AccessForm, ChildAccessForm, ImportForm, InterestForm, MemberForm, SelfServiceForm
@@ -130,6 +130,12 @@ def member_unlink(request: HttpRequest, pk: int, link_pk: int) -> HttpResponse:
 @role_required(*MANAGE_MEMBERS)
 def interest_list(request: HttpRequest, pk: int | None = None) -> HttpResponse:
     interest = get_object_or_404(Interest, pk=pk) if pk else None
+    rows = list(services.interests_with_usage())
+    for row in rows:
+        parts = services.usage_parts(row)
+        row.in_use = bool(parts)  # type: ignore[attr-defined]
+        row.blocked_text = usage.blocked_text(parts, "es") if parts else ""  # type: ignore[attr-defined]
+        row.usage_text = ", ".join(parts)  # type: ignore[attr-defined]
     form = InterestForm(request.POST or None, instance=interest)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
@@ -138,7 +144,7 @@ def interest_list(request: HttpRequest, pk: int | None = None) -> HttpResponse:
     return render(
         request,
         "members/interest_list.html",
-        {"interests": Interest.objects.all(), "form": form, "interest": interest},
+        {"interests": rows, "form": form, "interest": interest, "confirm_delete": usage.confirm_pk(request)},
     )
 
 
@@ -152,6 +158,13 @@ def interest_reorder(request: HttpRequest) -> HttpResponse:
 @role_required(*MANAGE_MEMBERS)
 def interest_delete(request: HttpRequest, pk: int) -> HttpResponse:
     interest = get_object_or_404(Interest, pk=pk)
+    if ask := usage.ask_first(request, "interest_list", interest.pk):
+        return ask
+    if parts := services.interest_usage(interest):
+        messages.error(request, usage.blocked_message(interest.name, parts, "es"))
+        if usage.came_from_list(request):
+            return redirect("interest_list")
+        return redirect("interest_edit", pk=pk)
     interest.delete()
     messages.success(request, f"Interesse „{interest.name}“ gelöscht.")
     return redirect("interest_list")

@@ -5,6 +5,7 @@
 {% block heading %}Rollen{% endblock %}
 {% block primary %}<a class="btn btn-primary" href="{% url 'role_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Rolle anlegen</a>{% endblock %}
 {% block intro %}Mit welcher Rolle jemand an einem Termin dabei ist: Teilnehmer, Trainer, Co-Trainer … je Person und Termin genau eine.{% endblock %}
+{% block scripts %}{% include "partials/sort_scripts.html" %}{% endblock %}
 {% block page %}
 {% if without_member %}
 <div role="alert" class="alert alert-soft alert-error mb-6"><i class="bi bi-exclamation-triangle text-lg" aria-hidden="true"></i>
@@ -13,9 +14,10 @@
 {% endif %}
 <section class="card bg-base-100 shadow-sm" aria-labelledby="h-rollen"><div class="card-body">
   <h2 class="card-title" id="h-rollen">{{ roles|length }} Rolle{{ roles|length|pluralize:"n" }}</h2>
-  {% if roles|length > 1 %}<p class="text-sm text-base-content/70">In dieser Reihenfolge stehen die Rollen zur Auswahl und in Teilnehmerlisten. Mit den Pfeilen änderst du sie.</p>{% endif %}
+  {% if roles|length > 1 %}<p class="text-sm text-base-content/70">In dieser Reihenfolge stehen die Rollen zur Auswahl und in Teilnehmerlisten. Ziehe sie am Griff oder nutze die Pfeile.</p>{% endif %}
   <form id="reihenfolge" method="post" action="{% url 'role_reorder' %}" hidden>{% csrf_token %}</form>
-  <ul class="list">
+  {% include "partials/sort_status.html" %}
+  <ul class="list" data-sortable-url="{% url 'role_reorder' %}">
     {% for role in roles %}
     <li class="list-row items-center px-0" id="sort-{{ role.pk }}">
       <div class="list-col-grow">
@@ -29,6 +31,8 @@
         </div>
       </div>
       {% include "partials/sort_buttons.html" with pk=role.pk name=role.name %}
+      {% url 'role_delete' role.pk as delete_url %}{% url 'role_list' as list_url %}
+      {% include "partials/row_delete.html" with pk=role.pk name=role.name kind="Rolle" url=delete_url list_url=list_url blocked=role.blocked_text confirm=confirm_delete %}
     </li>
     {% endfor %}
   </ul>
