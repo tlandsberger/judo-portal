@@ -23,7 +23,7 @@ from portal.accounts.models import EmailChange, Invitation, KnownDevice, Role, U
 from portal.assistant import services as assistant
 from portal.billing.models import Claim, Rate
 from portal.core import audit
-from portal.events.models import Participation
+from portal.events.models import CalendarFeed, CalendarHint, Participation
 from portal.members import child_access
 from portal.members import services as members
 from portal.members.models import ADULT_AGE, AccessOffer, LinkKind, Member, MemberLink, PendingLink
@@ -584,6 +584,17 @@ def export_user(user: User) -> dict[str, Any]:
             {"Neue E-Mail": c.email, "Angefragt": _value(c.created_at), "Gültig bis": _value(c.expires_at)}
             for c in EmailChange.objects.filter(user=user)
         ],
+        "Kalender-Abos": [
+            {
+                "Mitglied": f.member.display_name,
+                "Link erzeugt": _value(f.created_at),
+                "Zuletzt abgerufen": _value(f.last_fetched_at),
+            }
+            for f in CalendarFeed.objects.filter(user=user).select_related("member")
+        ],
+        "Hinweis auf das Kalender-Abo ausgeblendet": _value(
+            CalendarHint.objects.filter(user=user).values_list("dismissed_at", flat=True).first()
+        ),
         "Hinweise auf eigenen Zugang für Kinder": [
             {"Mitglied": o.member.display_name, "Mail": _value(o.notified_at), "Ausgeblendet": _value(o.dismissed_at)}
             for o in AccessOffer.objects.filter(user=user).select_related("member")

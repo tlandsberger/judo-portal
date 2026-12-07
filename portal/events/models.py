@@ -685,3 +685,43 @@ class QuickLink(models.Model):
 
     def __str__(self) -> str:
         return f"{self.code} → {self.event or self.occurrence}"
+
+
+def _feed_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class CalendarFeed(models.Model):
+    """Kalender-Abo (ICS) mit den Terminen eines Mitglieds, je Benutzer ein eigener Link (ADR 0032).
+
+    Gilt nur, solange das Mitglied für den Benutzer ein eigenes ist (eigenes Profil, Kind unter 18); das prüft der
+    Abruf jedes Mal. Der Schlüssel im Link ist das einzige Geheimnis, deshalb lässt er sich neu erzeugen.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="calendar_feeds")
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="calendar_feeds")
+    token = models.CharField(max_length=64, unique=True, default=_feed_token, editable=False)
+    created_at = models.DateTimeField("Link erzeugt am", default=timezone.now, editable=False)
+    last_fetched_at = models.DateTimeField("Zuletzt abgerufen", null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "Kalender-Abo"
+        verbose_name_plural = "Kalender-Abos"
+        constraints = [models.UniqueConstraint(fields=["user", "member"], name="calendar_feed_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.user} → {self.member}"
+
+
+class CalendarHint(models.Model):
+    """Hinweis auf das Kalender-Abo unter „Termine“; „Nicht mehr anzeigen“ merkt sich das Portal hier."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="calendar_hint")
+    dismissed_at = models.DateTimeField("Ausgeblendet am", default=timezone.now)
+
+    class Meta:
+        verbose_name = "Hinweis Kalender-Abo"
+        verbose_name_plural = "Hinweise Kalender-Abo"
+
+    def __str__(self) -> str:
+        return f"{self.user}: ausgeblendet am {self.dismissed_at:%d.%m.%Y}"

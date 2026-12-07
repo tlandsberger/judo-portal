@@ -36,5 +36,6 @@ Mit dem Neuaufbau im November 2026 beginnt die Nummerierung neu; die ADRs der Vo
 | [0029](0029-testinstanz-mit-stand-von-main.md) | Testinstanz mit dem Stand von main | angenommen |
 | [0030](0030-version-1-0-mit-neuer-datenbank.md) | Version 1.0 mit neuer Datenbank | angenommen |
 | [0031](0031-passkeys-automatisch-benennen.md) | Passkeys automatisch benennen | angenommen |
+| [0032](0032-kalender-abo.md) | Kalender-Abo je Mitglied | angenommen |
 
 Vorlage: Kontext · Entscheidung · Konsequenzen · Verworfene Alternativen.

@@ -3,10 +3,25 @@
 {% block title %}Termine{% endblock %}
 {% block heading %}Termine{% endblock %}
 {% block heading_extra %}{% help_link "termine" %}{% endblock %}
-{% block more %}{% if can_plan_events %}<li><a href="{% url 'event_list' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> Veranstaltungen</a></li>{% endif %}{% endblock %}
+{% block more %}{% if agenda.has_members %}<li><a href="{% url 'calendar_subscribe' %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Kalender abonnieren</a></li>{% endif %}{% if can_plan_events %}<li><a href="{% url 'event_list' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> Veranstaltungen</a></li>{% endif %}{% endblock %}
 {% block intro %}Alle kommenden Termine.{% if agenda.has_members %} Mehrere Filter gelten zusammen.{% endif %}{% endblock %}
 {% block scripts %}<script src="{% static 'js/auto-submit.js' %}"></script>{% endblock %}
 {% block page %}
+{% if calendar_hint %}
+<section class="alert alert-soft mb-6" aria-labelledby="h-kalender-hinweis">
+  <i class="bi bi-calendar-plus text-lg" aria-hidden="true"></i>
+  <div class="flex flex-col gap-3">
+    <div>
+      <h2 class="font-semibold" id="h-kalender-hinweis">Termine im eigenen Kalender</h2>
+      <p class="text-sm">Abonniere deine Termine in der Kalender-App auf Handy oder Computer. Neue Anmeldungen und Absagen kommen dann von selbst dazu.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-primary" href="{% url 'calendar_subscribe' %}">Kalender abonnieren</a>
+      <form method="post" action="{% url 'calendar_hint_dismiss' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-ghost">Nicht mehr anzeigen</button></form>
+    </div>
+  </div>
+</section>
+{% endif %}
 <form method="get" action="{% url 'quick_link_form' %}" class="mb-4 flex flex-wrap items-end gap-2" role="search" aria-label="Termin per Code öffnen">
   <div class="fieldset"><label class="fieldset-legend text-sm" for="code">Code von der Ausschreibung</label><input class="input w-40 font-mono" id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="z. B. K7M4PX" required></div>
   <button class="btn mb-1" type="submit">Öffnen</button>

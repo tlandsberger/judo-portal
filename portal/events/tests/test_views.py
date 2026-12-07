@@ -60,7 +60,8 @@ def test_agenda_filter_form(client, parent, child):
     assert "34 Termine" in page and "Weitere Termine" in page
     assert all(e.occurrence.event != adults for e in response.context["page"].object_list)
     assert re.search(r'name="fuer_mich"[^>]*checked', page)  # „Für mich“ ist vorausgewählt
-    assert 'class="filter"' in page and 'aria-label="Ohne Trainings"' in page and "<details" not in page
+    assert 'class="filter"' in page and 'aria-label="Ohne Trainings"' in page
+    assert page.count("<details") == 1  # nur das Menü „Weitere Aktionen“, die Filter stehen offen
     page = client.get(reverse("agenda"), {"f": "1"}).content.decode()
     assert "35 Termine" in page and "Mia gehört leider nicht zur Zielgruppe dieses Termins" in page
     assert not re.search(r'name="fuer_mich"[^>]*checked', page)
