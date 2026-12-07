@@ -18,8 +18,7 @@
         <span class="min-w-16 font-semibold">{{ row.member.first_name }}</span>
         {% include "events/_status.html" with item=row.item link=row.link %}
         <span class="grow"></span>
-        {% include "events/_follow.html" with item=row.item member=row.member %}
-        {% include "events/_action.html" with item=row.item member=row.member %}
+        <div class="flex items-center gap-1">{% include "events/_follow.html" with item=row.item member=row.member %}{% include "events/_action.html" with item=row.item member=row.member %}</div>
       </li>
       {% endfor %}
     </ul>
