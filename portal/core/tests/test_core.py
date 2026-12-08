@@ -84,6 +84,28 @@ def test_backup_writes_consistent_copy_and_prunes(settings) -> None:
     assert count >= 1
 
 
+@pytest.mark.django_db(transaction=True)
+def test_backup_before_migration_only_when_pending_and_removed_by_next_backup(settings, monkeypatch) -> None:
+    """ADR 0034: Backup vor offenen Migrationen; das nächste reguläre Backup räumt es weg."""
+    import os
+
+    settings.VERSION = "1.4.0"
+    assert backup.pending_migrations() == []  # Testdatenbank ist migriert
+    assert backup.pre_migration_backup() is None
+    monkeypatch.setattr(backup, "pending_migrations", lambda: ["events.0005_neu"])
+    path = backup.pre_migration_backup()
+    assert path and path.name.startswith("portal-vor-migration-") and path.name.endswith("-1.4.0.sqlite3")
+    with sqlite3.connect(path) as copy:
+        assert copy.execute("SELECT COUNT(*) FROM django_migrations").fetchone()[0] > 0
+    # bleibt beim Aufräumen nach Alter unangetastet (kein Datum im Namen)
+    backup.prune_backups(date(2099, 1, 1))
+    assert path.exists()
+    # Ein späteres reguläres Backup zeigt: die neue Version lief, das Vor-Migration-Backup kann weg
+    os.utime(path, (path.stat().st_mtime - 60, path.stat().st_mtime - 60))
+    backup.create_backup(date(2026, 12, 8))
+    assert not path.exists()
+
+
 def test_footer_shows_version_with_link_to_release_notes(client, settings) -> None:
     settings.VERSION = "0.2.0"
     page = client.get(reverse("account_login")).content.decode()

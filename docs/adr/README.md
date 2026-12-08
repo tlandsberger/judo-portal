@@ -38,5 +38,7 @@ Mit dem Neuaufbau im November 2026 beginnt die Nummerierung neu; die ADRs der Vo
 | [0031](0031-passkeys-automatisch-benennen.md) | Passkeys automatisch benennen | angenommen |
 | [0032](0032-kalender-abo.md) | Kalender-Abo je Mitglied | angenommen |
 | [0033](0033-veranstaltungen-folgen-und-ics-fuer-gaeste.md) | Veranstaltungen folgen und Kalenderdatei für externe Teilnehmer | angenommen |
+| [0034](0034-backup-vor-migrationen.md) | Backup vor Migrationen | angenommen |
+| [0035](0035-technische-verwaltung-vollstaendig-und-protokolliert.md) | Technische Verwaltung: jedes Modell, protokolliert | angenommen |
 
 Vorlage: Kontext · Entscheidung · Konsequenzen · Verworfene Alternativen.

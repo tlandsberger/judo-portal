@@ -205,6 +205,11 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
 
 - Täglich um 02:00 schreibt die App `portal-JJJJ-MM-TT.sqlite3` nach `/data/backups/` (14 Tage). Das restic-Backup
   der Homecloud sichert das Volume um 02:30. Sofort-Backup: `docker exec judo_portal python manage.py backup_db`.
+- Vor Migrationen: Startet ein neues Image mit offenen Datenbank-Migrationen, schreibt der Container vorher
+  `portal-vor-migration-<Zeitpunkt>-<Version>.sqlite3` nach `/data/backups/` (ADR 0034). Ohne offene Migrationen
+  (normaler Neustart) entsteht keins. Sobald danach ein reguläres Backup geschrieben ist (nachts oder per
+  `backup_db`), lief die neue Version und das Vor-Migration-Backup wird gelöscht. Schlägt eine Migration fehl, startet
+  der Container nicht; zurück geht es dann mit dem alten Image und diesem Backup (Wiederherstellen wie unten).
 - Anhänge an Veranstaltungen liegen unter `/data/uploads/` (ADR 0021). Das restic-Backup sichert sie mit, das
   nächtliche SQLite-Backup nicht. Beim Wiederherstellen der Datenbank bleiben die Dateien, wie sie sind; Anhänge, die
   nach dem Backup hochgeladen wurden, liegen dann ohne Eintrag im Ordner und stören nicht.
@@ -222,7 +227,7 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
   Manuell: GitHub → Actions → „Release“ → „Run workflow“. Ist die CI für den Commit auf `main` schon grün, übernimmt
   das Release das Ergebnis; sonst läuft sie im Release noch einmal.
 - Renovate hebt danach die feste Version in der Homecloud an; Patch und Minor werden automatisch gemergt, Major nur
-  nach Freigabe, Portainer deployt. Datenbank-Migrationen laufen beim Start des Containers.
+  nach Freigabe, Portainer deployt. Datenbank-Migrationen laufen beim Start des Containers, vorher mit Backup (siehe oben).
 - Testinstanz: Nach jeder grünen CI auf `main` pusht der Workflow „Image für die Testinstanz“ das Image `:main`
   (Version `main-<Commit>`). Die Homecloud betreibt damit `https://judo-test.tlandsberger.de` mit eigenen, leeren
   Daten (Dienst `judo_portal_test` im selben Stack wie die Produktion). So lässt sich Gemergtes vor dem Sonntags-Release ausprobieren.

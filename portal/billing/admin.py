@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from portal.core.admin import PortalAdmin
+
 from .models import Claim, ClaimLine, Rate
 
 
 @admin.register(Rate)
-class RateAdmin(admin.ModelAdmin):
+class RateAdmin(PortalAdmin):
     list_display = ("member", "role", "hourly_rate", "valid_from")
     list_filter = ("role",)
 
@@ -16,7 +18,7 @@ class ClaimLineInline(admin.TabularInline):
 
 
 @admin.register(Claim)
-class ClaimAdmin(admin.ModelAdmin):
+class ClaimAdmin(PortalAdmin):
     list_display = ("member", "month", "status", "is_late", "total_minutes", "total_amount")
     list_filter = ("status", "is_late", "month")
     inlines = (ClaimLineInline,)
