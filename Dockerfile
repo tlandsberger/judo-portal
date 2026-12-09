@@ -10,7 +10,7 @@ COPY scripts/vendor.mjs scripts/
 COPY portal portal
 RUN npm run vendor
 
-FROM python:3.15.2-slim AS app
+FROM python:3.15.3-slim AS app
 COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
