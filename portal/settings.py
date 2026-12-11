@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "portal.accounts",
     "portal.members",
     "portal.events",
+    "portal.tournament",
     "portal.billing",
     "portal.notifications",
     "portal.privacy",

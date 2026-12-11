@@ -31,6 +31,7 @@ const pages = [
   { path: "/hilfe/", heading: "Hilfe" },
   { path: "/hilfe/erste-schritte/", heading: "Erste Schritte" },
   { path: "/hilfe/veranstaltungen/", heading: "Veranstaltungen planen" },
+  { path: "/turnier/koppeln/", heading: "Gerät koppeln" },
   { path: "/uke/", heading: "KI-Assistent Uke" },
   { path: "/hilfe/uke/", heading: "Uke, der Assistent" },
 ];

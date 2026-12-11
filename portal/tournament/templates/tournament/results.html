@@ -1,0 +1,70 @@
+{% extends "layouts/page.html" %}
+{% block title %}Ergebnisse – {{ tournament.title }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block back_url %}{% if can_manage %}{% url 'tournament_overview' tournament.pk %}{% else %}{% url 'occurrence_detail' tournament.occurrence_id %}{% endif %}{% endblock %}
+{% block back_label %}{% if can_manage %}Zum Turnier{% else %}Zum Termin{% endif %}{% endblock %}
+{% block heading %}Ergebnisse{% endblock %}
+{% block intro %}Platzierungen je Gruppe, soweit die Kämpfe entschieden sind. Freundschaftskämpfe zählen nicht.{% endblock %}
+{% block primary %}<a class="btn btn-primary" href="{% url 'tournament_results_export' tournament.pk %}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>{% endblock %}
+{% block page %}
+{% if groups %}
+<div class="grid gap-4 lg:grid-cols-2">
+  {% for entry in groups %}
+  <section class="card bg-base-100 shadow-sm" aria-labelledby="group-{{ entry.group.pk }}-title">
+    <div class="card-body gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="card-title" id="group-{{ entry.group.pk }}-title">{{ entry.group.name }}</h2>
+        {% if not entry.finished %}<span class="badge badge-ghost">läuft noch</span>{% endif %}
+        {% if entry.playoff %}<span class="badge badge-soft badge-error">{{ playoff }}</span>{% endif %}
+      </div>
+      {% if entry.placements %}
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <caption class="sr-only">Platzierungen {{ entry.group.name }}</caption>
+          <thead class="text-base-content/70"><tr><th scope="col">Platz</th><th scope="col">Wettkämpfer</th><th scope="col">Verein</th><th scope="col" class="text-right">Siege</th><th scope="col" class="text-right">Punkte</th></tr></thead>
+          <tbody>
+          {% for p in entry.placements %}
+            <tr>
+              <td>{{ p.place }}.{% if p.playoff %} <span class="badge badge-soft badge-error badge-sm">{{ playoff }}</span>{% endif %}</td>
+              <th scope="row" class="font-medium">{{ p.competitor }}</th>
+              <td>{{ p.competitor.club|default:"–" }}</td>
+              <td class="text-right">{{ p.wins }}</td>
+              <td class="text-right">{{ p.points }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="text-sm text-base-content/70">{% if entry.decided %}Noch keine Platzierung.{% else %}Noch keine Ergebnisse.{% endif %}</p>{% endif %}
+      {% if entry.ranking %}{% include "tournament/_manual_ranking.html" with ranking=entry.ranking group=entry.group back="results" %}{% endif %}
+      {% if entry.matches %}
+      <details class="collapse collapse-arrow border border-base-300">
+        <summary class="collapse-title text-sm font-medium">Kämpfe ({{ entry.matches|length }})</summary>
+        <div class="collapse-content">
+          <ul class="flex flex-col gap-2 text-sm">
+            {% for m in entry.matches %}
+            <li class="flex flex-wrap items-center gap-2">
+              <span class="text-base-content/70">{{ m.label }}</span>
+              <span>{{ m.white|default:"offen" }} – {{ m.blue|default:"offen" }}</span>
+              {% if m.friendly %}<span class="badge badge-ghost badge-sm">Freundschaftskampf</span>{% endif %}
+              {% if m.is_bye %}<span class="badge badge-ghost badge-sm">Freilos</span>
+              {% elif m.status == "done" %}<span>{% if m.winner %}{{ m.winner }}, {% endif %}{{ m.outcome }}</span>
+                <a class="link link-hover ml-auto" href="{% url 'tournament_result' tournament.pk m.pk %}?back=results">Korrigieren</a>
+              {% elif m.status == "void" %}<span class="badge badge-ghost badge-sm">entfällt</span>
+              {% elif m.status == "ready" %}<a class="link link-hover ml-auto" href="{% url 'tournament_result' tournament.pk m.pk %}?back=results">Ergebnis eintragen</a>
+              {% endif %}
+              {% if m.note %}<span class="badge badge-soft badge-error badge-sm">{{ m.note }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body"><p class="text-sm text-base-content/70">Noch keine ausgelosten Gruppen.</p></div></div>
+{% endif %}
+{% endblock %}

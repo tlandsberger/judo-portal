@@ -24,6 +24,7 @@ from portal.accounts.permissions import role_required
 from portal.core import audit, ordering, usage
 from portal.members import services as members
 from portal.members.models import Member
+from portal.tournament import services as tournament_services
 
 from . import attachments, calendar, closures, export, guests, quicklinks, services
 from .forms import (
@@ -280,6 +281,8 @@ def occurrence_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "recommendation": services.is_recommendation(occurrence),
         "attachments": list(occurrence.event.attachments.all()),
     }
+    if lead:  # Turnierleitung und Übungsleiter des Termins (Ergebnisse)
+        context["tournament"] = tournament_services.for_occurrence(occurrence.pk)
     if lead:
         context["note_form"] = NoteForm(instance=occurrence)
         context["team_form"] = _team_form(occurrence.event)

@@ -1,0 +1,10 @@
+{% if tournament_places %}
+<section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-turniere"><div class="card-body gap-3">
+  <h2 class="card-title" id="h-turniere">Turniere</h2>
+  <ul class="list">
+    {% for p in tournament_places %}
+    <li class="list-row">Platz {{ p.place }} · {{ p.title }} · {{ p.day|date:"d.m.Y" }} · {{ p.group }}</li>
+    {% endfor %}
+  </ul>
+</div></section>
+{% endif %}

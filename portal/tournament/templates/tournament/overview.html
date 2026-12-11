@@ -1,0 +1,26 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ tournament.title }}{% endblock %}
+{% block back_url %}{% url 'occurrence_detail' tournament.occurrence_id %}{% endblock %}
+{% block back_label %}Zum Termin{% endblock %}
+{% block heading %}{{ tournament.title }}{% endblock %}
+{% block intro %}Turnier am {{ tournament.day|date:"l, d.m.Y" }}.{% endblock %}
+{% block more %}<li><a href="{% url 'tournament_settings' tournament.pk %}"><i class="bi bi-sliders" aria-hidden="true"></i> Einstellungen</a></li>{% endblock %}
+{% block page %}
+<div class="mb-4 grid gap-4 sm:grid-cols-2">
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_competitors' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-people" aria-hidden="true"></i> Wettkämpfer</h2><p class="text-sm text-base-content/70">{{ tournament.competitors.count }} Wettkämpfer übernehmen, nachmelden und korrigieren.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_classes' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-diagram-3" aria-hidden="true"></i> Klassen</h2><p class="text-sm text-base-content/70">{{ tournament.age_classes.count }} Altersklassen mit Gewichtsklassen und Kampfzeiten.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_groups' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-collection" aria-hidden="true"></i> Gruppen</h2><p class="text-sm text-base-content/70">Gruppen bilden und auslosen.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_schedule' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-calendar3" aria-hidden="true"></i> Kampfplan</h2><p class="text-sm text-base-content/70">Gruppen auf Matten verteilen und die Kämpfe ordnen.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_devices' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-phone" aria-hidden="true"></i> Geräte</h2><p class="text-sm text-base-content/70">Handys und Tablets per QR-Code oder Einmalcode koppeln.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_weigh' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-speedometer2" aria-hidden="true"></i> Wiegen</h2><p class="text-sm text-base-content/70">Gewichte eintragen, am Handy oder an der Waage.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_results' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-trophy" aria-hidden="true"></i> Ergebnisse</h2><p class="text-sm text-base-content/70">Platzierungen je Gruppe, Ergebnisse eintragen und korrigieren.</p></div></a>
+</div>
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-3">
+  <h2 class="card-title">Protokoll</h2>
+  {% if log %}
+  <ul class="flex flex-col gap-1 text-sm">
+    {% for entry in log %}<li>{{ entry.at|date:"d.m.Y H:i" }} · {{ entry.summary }}{% if entry.actor_name %} ({{ entry.actor_name }}){% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="text-sm text-base-content/70">Noch keine Einträge.</p>{% endif %}
+</div></div>
+{% endblock %}

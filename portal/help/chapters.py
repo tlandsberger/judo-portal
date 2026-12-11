@@ -147,6 +147,14 @@ CHAPTERS = (
         _manage_events,
     ),
     Chapter(
+        "turnier",
+        "Turnier durchführen",
+        "bi-trophy",
+        "Verwaltung",
+        "Wettkämpfer übernehmen, wiegen, Gruppen bilden, auslosen, Kampfplan, Ergebnisse und Excel.",
+        _manage_events,
+    ),
+    Chapter(
         "abrechnungen",
         "Abrechnungen prüfen",
         "bi-cash-coin",

@@ -1,0 +1,60 @@
+{% extends "layouts/page.html" %}
+{% block title %}Freundschaftskämpfe – {{ group.name }}{% endblock %}
+{% block back_url %}{% url 'tournament_groups' tournament.pk %}{% endblock %}
+{% block back_label %}Zu den Gruppen{% endblock %}
+{% block heading %}Freundschaftskämpfe{% endblock %}
+{% block intro %}{{ group.name }}: Freundschaftskämpfe zählen nicht für die Platzierung. Der Gegner darf aus einer anderen Gruppe kommen.{% endblock %}
+{% block page %}
+{% for row in rows %}
+<section class="card mb-4 bg-base-100 shadow-sm" aria-labelledby="friendly-{{ row.competitor.pk }}-title">
+  <div class="card-body gap-3">
+    <h2 class="card-title" id="friendly-{{ row.competitor.pk }}-title">{{ row.competitor }}</h2>
+    <h3 class="font-medium">Vorschläge</h3>
+    <ul class="flex flex-col gap-2">
+      {% for s in row.suggestions %}
+      <li>
+        <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="action" value="add">
+          <input type="hidden" name="white" value="{{ row.competitor.pk }}">
+          <input type="hidden" name="blue" value="{{ s.competitor.pk }}">
+          <span><strong>{{ s.competitor }}</strong> <span class="text-sm text-base-content/70">{{ s.competitor.birth_year|default:"–" }} · {% if s.competitor.weight %}{{ s.competitor.weight|floatformat:"-1" }} kg{% else %}Gewicht fehlt{% endif %} · bisher {{ s.bouts }} Kämpfe</span></span>
+          <button type="submit" class="btn btn-sm">übernehmen</button>
+        </form>
+      </li>
+      {% empty %}<li class="text-sm text-base-content/70">Keine Vorschläge.</li>{% endfor %}
+    </ul>
+    <h3 class="font-medium">Anderen Gegner wählen</h3>
+    <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="white" value="{{ row.competitor.pk }}">
+      <select name="blue" class="select select-sm w-auto" aria-label="Gegner für {{ row.competitor }}">
+        {% for o in row.others %}<option value="{{ o.pk }}">{{ o }}{% if o.club %} ({{ o.club }}){% endif %}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm">übernehmen</button>
+    </form>
+  </div>
+</section>
+{% empty %}
+<p class="mb-4 text-sm text-base-content/70">Die Gruppe hat keine Wettkämpfer, die dabei sind.</p>
+{% endfor %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="friendly-list-title">
+  <div class="card-body gap-3">
+    <h2 class="card-title" id="friendly-list-title">Angelegte Freundschaftskämpfe</h2>
+    <ul class="flex flex-col gap-2">
+      {% for m in friendlies %}
+      <li class="flex flex-wrap items-center gap-2 text-sm">
+        <span><strong>{{ m.white }}</strong> – <strong>{{ m.blue }}</strong></span>
+        {% if m.status == "done" %}<span class="badge badge-ghost">entschieden</span>
+        {% else %}
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="action" value="remove">
+          <input type="hidden" name="match" value="{{ m.pk }}">
+          <button type="submit" class="btn btn-sm btn-ghost" aria-label="Freundschaftskampf {{ m.white }} – {{ m.blue }} entfernen">entfernen</button>
+        </form>
+        {% endif %}
+      </li>
+      {% empty %}<li class="text-sm text-base-content/70">Noch keine.</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}
