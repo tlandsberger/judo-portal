@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from portal.core.admin import PortalAdmin
 
-from .models import AgeClass, Competitor, Device, Group, Tournament, TournamentLog, WeightClass
+from .models import AgeClass, Competitor, Device, Group, Match, Tournament, TournamentLog, WeightClass
 
 
 @admin.register(Tournament)
@@ -44,5 +44,12 @@ class DeviceAdmin(PortalAdmin):
 
 @admin.register(Group)
 class GroupAdmin(PortalAdmin):
-    list_display = ("name", "tournament", "number", "fixed", "system")
+    list_display = ("name", "tournament", "number", "fixed", "system", "draw_seed")
     list_filter = ("tournament",)
+
+
+@admin.register(Match)
+class MatchAdmin(PortalAdmin):
+    list_display = ("group", "bracket", "round", "slot", "white", "blue", "status", "winner", "result")
+    list_filter = ("bracket", "status")
+    raw_id_fields = ("group", "white", "blue", "winner", "white_from", "blue_from")

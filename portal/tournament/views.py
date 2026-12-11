@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.forms import modelformset_factory
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,7 +20,7 @@ from portal.accounts.permissions import role_required
 
 from . import classes, competitors, devices, grouping, services, source
 from .forms import AgeClassForm, CompetitorForm, SettingsForm, WeighForm
-from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, Tournament
+from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, GroupSystem, Tournament
 
 _manage_events = role_required(*source.MANAGE_EVENTS)
 
@@ -366,6 +367,10 @@ def _card(group: Group | None, tournament: Tournament, targets: list[Group]) -> 
         "gender_label": services.GENDER_NAMES.get(group.gender, "offen"),
         "single": len(members) == 1,
         "locked": group.has_matches,
+        "matches": services.group_matches(group),
+        "has_results": services.has_results(group),
+        "systems": GroupSystem.choices,
+        "draw_modes": [("", "Turnier-Standard"), *services.DRAW_MODES],
     }
 
 
@@ -442,6 +447,16 @@ def tournament_group_action(request: HttpRequest, pk: int, group_id: int) -> Htt
             other = get_object_or_404(Group, pk=request.POST.get("other") or 0, tournament=tournament)
             services.merge(group, other, request.user)
             messages.success(request, f"{other.name} in {group.name} zusammengelegt.")
+        elif action == "draw":
+            with transaction.atomic():  # schlägt die Auslosung fehl, bleiben auch System und Modus unverändert
+                services.set_draw_options(
+                    group, request.POST.get("system", ""), request.POST.get("draw_mode", ""), request.user
+                )
+                services.draw_group(group, request.user)
+            messages.success(request, f"{group.name} ausgelost.")
+        elif action == "undo_draw":
+            services.undo_draw(group, request.user)
+            messages.success(request, f"Auslosung von {group.name} zurückgenommen.")
         else:
             return HttpResponseBadRequest("Unbekannte Aktion")
     except (services.GroupLocked, ValueError) as exc:

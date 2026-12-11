@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
 from typing import Any
@@ -9,12 +10,15 @@ from typing import Any
 from django.db import transaction
 from django.db.models import Max
 
-from . import classes, grouping, source
+from . import classes, draw, grouping, source, systems
 from .models import (
     AgeClass,
     Competitor,
     CompetitorStatus,
     Group,
+    GroupSystem,
+    Match,
+    MatchStatus,
     Tournament,
     TournamentKind,
     TournamentLog,
@@ -307,3 +311,106 @@ def set_fixed(group: Group, fixed: bool, by: Any) -> None:
     group.fixed = fixed
     group.save(update_fields=["fixed"])
     log(group.tournament, by, "group_fixed", f"{group.name}: {'festgehalten' if fixed else 'nicht mehr festgehalten'}")
+
+
+# Auslosung
+
+
+class DrawLocked(ValueError):
+    """Die Gruppe hat schon Ergebnisse; die Auslosung bleibt."""
+
+    def __init__(self) -> None:
+        super().__init__("Gruppe hat schon Ergebnisse – die Auslosung lässt sich nicht mehr ändern")
+
+
+DRAW_MODE_LABELS = dict(DRAW_MODES)
+SYSTEM_LABELS = {value: label for value, label in GroupSystem.choices if value}
+
+
+def has_results(group: Group) -> bool:
+    """Gibt es in der Gruppe einen entschiedenen Kampf, der kein Freilos ist? (Freundschaftskämpfe zählen nicht.)"""
+    return (
+        group.matches.filter(friendly=False, status=MatchStatus.DONE)
+        .exclude(white__isnull=True)
+        .exclude(blue__isnull=True)
+        .exists()
+    )
+
+
+def group_matches(group: Group) -> list[Match]:
+    """Kämpfe der Gruppe in Lesereihenfolge (für die Gruppenkarte), je mit ``label`` („Runde 1“, „Finale“ …);
+    leere, entfallene Trostrunden-Kämpfe bleiben weg."""
+    matches = systems.sorted_matches(
+        group.matches.select_related("white", "blue", "winner").exclude(
+            status=MatchStatus.VOID, white__isnull=True, blue__isnull=True
+        )
+    )
+    for m in matches:
+        m.label = systems.stage_label(m)  # type: ignore[attr-defined]
+    return matches
+
+
+def set_draw_options(group: Group, system: str, draw_mode: str, by: Any) -> None:
+    """Kampfsystem (leer = automatisch) und Auslosung (leer = Turnier-Standard) der Gruppe festlegen; wirkt beim
+    nächsten Auslosen."""
+    if system not in dict(GroupSystem.choices) or draw_mode not in ("", *DRAW_MODE_LABELS):
+        raise ValueError("Unbekanntes Kampfsystem oder unbekannte Auslosung.")
+    if (group.system, group.draw_mode) == (system, draw_mode):
+        return
+    if has_results(group):
+        raise DrawLocked
+    old = [group.system, group.draw_mode]
+    group.system, group.draw_mode = system, draw_mode
+    group.save(update_fields=["system", "draw_mode"])
+    log(
+        group.tournament,
+        by,
+        "group_options",
+        f"{group.name}: {SYSTEM_LABELS.get(system, 'automatisch')}, "
+        f"{DRAW_MODE_LABELS.get(draw_mode, 'Turnier-Standard')}",
+        {"group": group.pk, "system": [old[0], system], "draw_mode": [old[1], draw_mode]},
+    )
+
+
+@transaction.atomic
+def draw_group(g: Group, by: Any, seed: int | None = None) -> list[Match]:
+    """Gruppe auslosen (oder neu auslosen) und die Kämpfe anlegen; nur solange es keine Ergebnisse gibt.
+
+    Bisherige Kämpfe (ohne Ergebnis) werden gelöscht, Freundschaftskämpfe bleiben. Der Seed steht an der Gruppe und im
+    Protokoll, damit sich die Auslosung nachvollziehen lässt.
+    """
+    if has_results(g):
+        raise DrawLocked
+    members = sorted(g.members.filter(status=CompetitorStatus.PRESENT), key=lambda c: c.pk)
+    if len(members) < 2:
+        raise ValueError("Zum Auslosen braucht die Gruppe mindestens zwei Wettkämpfer.")
+    if seed is None:
+        seed = random.SystemRandom().randrange(1, 2**31)
+    settings = settings_of(g.tournament)
+    mode = g.draw_mode or settings.draw_mode
+    order = draw.order(members, mode, seed)
+    g.matches.filter(friendly=False).delete()
+    g.draw_seed = seed
+    g.save(update_fields=["draw_seed"])
+    matches = systems.build(g, order)
+    system = systems.effective_system(g, len(members), settings)
+    log(
+        g.tournament,
+        by,
+        "group_drawn",
+        f"{g.name} ausgelost: {SYSTEM_LABELS[system]}, {DRAW_MODE_LABELS.get(mode, mode)} (Seed {seed})",
+        {"group": g.pk, "seed": seed, "system": system, "draw_mode": mode, "order": [c.pk for c in order]},
+    )
+    return matches
+
+
+@transaction.atomic
+def undo_draw(g: Group, by: Any) -> None:
+    """Auslosung zurücknehmen: Kämpfe löschen (nur ohne Ergebnisse); danach lässt sich die Gruppe wieder ändern."""
+    if has_results(g):
+        raise DrawLocked
+    deleted, _ = g.matches.filter(friendly=False).delete()
+    g.draw_seed = None
+    g.save(update_fields=["draw_seed"])
+    if deleted:
+        log(g.tournament, by, "draw_undone", f"Auslosung von {g.name} zurückgenommen", {"group": g.pk})

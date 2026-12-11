@@ -107,6 +107,7 @@ class Group(models.Model):
     draw_mode = models.CharField("Auslosung", max_length=10, blank=True, default="")
     mat = models.PositiveSmallIntegerField("Matte", null=True, blank=True)
     order = models.PositiveSmallIntegerField("Reihenfolge", default=0)
+    draw_seed = models.PositiveIntegerField("Seed der Auslosung", null=True, blank=True)
 
     class Meta:
         verbose_name = "Gruppe"
@@ -118,8 +119,7 @@ class Group(models.Model):
 
     def _has_matches(self) -> bool:
         """Haken für die Kampfplanung: Gibt es für die Gruppe schon ausgeloste Kämpfe?"""
-        matches = getattr(self, "matches", None)
-        return matches is not None and matches.exists()
+        return self.pk is not None and self.matches.exists()
 
     @property
     def has_matches(self) -> bool:
@@ -236,3 +236,93 @@ class Device(models.Model):
     def display_name(self) -> str:
         """Name als Akteur im Protokoll."""
         return self.label
+
+
+class MatchBracket(models.TextChoices):
+    POOL = "pool", "Pool"
+    POOL_A = "pool_a", "Pool A"
+    POOL_B = "pool_b", "Pool B"
+    MAIN = "main", "Hauptrunde"
+    REP_A = "rep_a", "Trostrunde A"
+    REP_B = "rep_b", "Trostrunde B"
+    SEMI = "semi", "Halbfinale"
+    FINAL = "final", "Finale"
+    BRONZE = "bronze", "Kampf um Platz 3"
+    FRIENDLY = "friendly", "Freundschaftskampf"
+
+
+class MatchStatus(models.TextChoices):
+    PLANNED = "planned", "geplant"
+    READY = "ready", "bereit"
+    DONE = "done", "entschieden"
+    VOID = "void", "entfällt"
+
+
+class MatchResult(models.TextChoices):
+    NONE = "", "offen"
+    IPPON = "ippon", "Ippon"
+    WAZAARI = "wazaari", "Waza-ari"
+    YUKO_DECISION = "yuko_decision", "Entscheidung"
+    HANSOKU = "hansoku", "Hansoku-make"
+    FUSEN = "fusen", "Fusen-gachi"
+    KIKEN = "kiken", "Kiken"
+    DRAW = "draw", "Unentschieden"
+
+
+class Match(models.Model):
+    """Ein Kampf einer Gruppe.
+
+    Im K.-o. stehen die Kämpfer anfangs nicht fest: ``white_from``/``blue_from`` verweisen auf den Kampf, dessen Sieger
+    (``*_from_winner``) bzw. Verlierer die Seite füllt (``systems.advance``). Ein Freilos ist ein Kampf mit nur einem
+    Kämpfer, der sofort entschieden ist (Fusen-gachi).
+    """
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="matches")
+    bracket = models.CharField("Runde", max_length=10, choices=MatchBracket.choices)
+    round = models.PositiveSmallIntegerField("Runde", default=1)
+    slot = models.PositiveSmallIntegerField("Platz in der Runde", default=0)
+    white = models.ForeignKey(
+        Competitor, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Weiß"
+    )
+    blue = models.ForeignKey(
+        Competitor, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Blau"
+    )
+    white_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Weiß aus Kampf"
+    )
+    white_from_winner = models.BooleanField("Weiß ist Sieger (sonst Verlierer)", default=True)
+    blue_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Blau aus Kampf"
+    )
+    blue_from_winner = models.BooleanField("Blau ist Sieger (sonst Verlierer)", default=True)
+    friendly = models.BooleanField("Freundschaftskampf", default=False)
+    mat = models.PositiveSmallIntegerField("Matte", null=True, blank=True)
+    order = models.PositiveIntegerField("Reihenfolge", null=True, blank=True)
+    status = models.CharField("Status", max_length=10, choices=MatchStatus.choices, default=MatchStatus.PLANNED)
+    winner = models.ForeignKey(
+        Competitor, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Sieger"
+    )
+    result = models.CharField("Wertung", max_length=15, choices=MatchResult.choices, blank=True, default="")
+    white_points = models.PositiveSmallIntegerField("Punkte Weiß", default=0)
+    blue_points = models.PositiveSmallIntegerField("Punkte Blau", default=0)
+    note = models.CharField("Hinweis", max_length=60, blank=True)
+
+    class Meta:
+        verbose_name = "Kampf"
+        verbose_name_plural = "Kämpfe"
+        ordering = ["group", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.group}: {self.white or '–'} – {self.blue or '–'}"
+
+    @property
+    def is_bye(self) -> bool:
+        """Freilos: entschieden, aber nur ein Kämpfer stand fest."""
+        return self.status == MatchStatus.DONE and (self.white_id is None or self.blue_id is None)
+
+    @property
+    def loser(self) -> Competitor | None:
+        """Verlierer eines entschiedenen Kampfs; ``None`` bei Freilos, Unentschieden oder offenem Kampf."""
+        if self.status != MatchStatus.DONE or self.winner_id is None or self.white_id is None or self.blue_id is None:
+            return None
+        return self.blue if self.winner_id == self.white_id else self.white

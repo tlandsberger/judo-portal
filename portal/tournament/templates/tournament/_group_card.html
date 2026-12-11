@@ -16,6 +16,39 @@
       {% for flag in card.cost.flags %}<span class="badge badge-soft badge-error">{{ flag }}</span>{% endfor %}
     </div>
     {% if card.single %}<p class="text-sm text-base-content/70">Freundschaftskämpfe vorschlagen</p>{% endif %}
+    {% if not card.has_results %}
+    <form method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+      <input type="hidden" name="action" value="draw">
+      <select name="system" class="select select-sm w-auto" aria-label="Kampfsystem von {{ card.group.name }}">
+        {% for value, label in card.systems %}<option value="{{ value }}"{% if value == card.group.system %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="draw_mode" class="select select-sm w-auto" aria-label="Auslosung von {{ card.group.name }}">
+        {% for value, label in card.draw_modes %}<option value="{{ value }}"{% if value == card.group.draw_mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm"><i class="bi bi-shuffle" aria-hidden="true"></i> {% if card.locked %}Neu auslosen{% else %}Auslosen{% endif %}</button>
+    </form>
+    {% if card.locked %}
+    <form method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}">{% csrf_token %}
+      <input type="hidden" name="action" value="undo_draw">
+      <button type="submit" class="btn btn-sm btn-ghost"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Auslosung zurücknehmen</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    {% if card.matches %}
+    <details class="text-sm"{% if card.locked %} open{% endif %}>
+      <summary class="cursor-pointer">Kämpfe ({{ card.matches|length }})</summary>
+      <ol class="mt-2 flex flex-col gap-1" aria-label="Kämpfe von {{ card.group.name }}">
+        {% for m in card.matches %}
+        <li class="flex flex-wrap items-center gap-2">
+          <span class="w-28 shrink-0 text-base-content/70">{{ m.label }}</span>
+          <span{% if m.status == "void" %} class="line-through text-base-content/70"{% endif %}>{% if m.is_bye %}{{ m.winner }} – Freilos{% else %}{{ m.white|default:"offen" }} – {{ m.blue|default:"offen" }}{% endif %}</span>
+          {% if m.status == "void" %}<span class="badge badge-ghost badge-sm">entfällt</span>{% endif %}
+          {% if m.note %}<span class="badge badge-soft badge-error badge-sm">{{ m.note }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </details>
+    {% endif %}
     {% else %}
     <h2 class="card-title text-lg" id="group-none-title">Ohne Gruppe</h2>
     {% endif %}
