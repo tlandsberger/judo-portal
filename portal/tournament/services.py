@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
+from datetime import date
 from typing import Any
 
 from django.db import transaction
@@ -513,3 +514,34 @@ def remove_friendly(match: Match, by: Any) -> None:
     pk = match.pk
     match.delete()
     log(group.tournament, by, "friendly_removed", f"Freundschaftskampf {text} entfernt ({group.name})", {"match": pk})
+
+
+@dataclass(frozen=True)
+class MemberPlacement:
+    tournament_id: int
+    title: str
+    day: date
+    group: str
+    place: int
+
+
+def placements_for_member(member_id: int) -> list[MemberPlacement]:
+    """Plätze eines Mitglieds in Turnieren, neueste zuerst. Gezählt wird nur, wo in der Gruppe mindestens ein
+    Kampf (kein Freundschaftskampf) entschieden ist."""
+    from . import results  # results importiert services
+
+    found: list[MemberPlacement] = []
+    groups = (
+        Group.objects.filter(members__member_id=member_id)
+        .select_related("tournament")
+        .order_by("-tournament__day", "-tournament_id", "number", "pk")
+        .distinct()
+    )
+    for group in groups:
+        if not group.matches.filter(friendly=False, status=MatchStatus.DONE).exists():
+            continue
+        for p in results.placements(group):
+            if p.competitor.member_id == member_id:
+                t = group.tournament
+                found.append(MemberPlacement(t.pk, t.title, t.day, group.name, p.place))
+    return found

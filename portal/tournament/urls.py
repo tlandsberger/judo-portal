@@ -48,6 +48,7 @@ urlpatterns = [
         name="tournament_result",
     ),
     path("turnier/<int:pk>/ergebnisse/", views.tournament_results, name="tournament_results"),
+    path("turnier/<int:pk>/ergebnisse/excel/", views.tournament_results_export, name="tournament_results_export"),
     path("turnier/koppeln/", views.tournament_pair, name="tournament_pair"),
     path("turnier/koppeln/<str:token>/", views.tournament_pair_token, name="tournament_pair_token"),
     path("turnier/<int:pk>/geraete/", views.tournament_devices, name="tournament_devices"),

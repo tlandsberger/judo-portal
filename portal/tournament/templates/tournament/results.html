@@ -5,6 +5,7 @@
 {% block back_label %}{% if can_manage %}Zum Turnier{% else %}Zum Termin{% endif %}{% endblock %}
 {% block heading %}Ergebnisse{% endblock %}
 {% block intro %}Platzierungen je Gruppe, soweit die Kämpfe entschieden sind. Freundschaftskämpfe zählen nicht.{% endblock %}
+{% block primary %}<a class="btn btn-primary" href="{% url 'tournament_results_export' tournament.pk %}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>{% endblock %}
 {% block page %}
 {% if groups %}
 <div class="grid gap-4 lg:grid-cols-2">

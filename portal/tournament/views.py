@@ -14,12 +14,13 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadReque
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from portal.accounts.models import Role
 from portal.accounts.permissions import role_required
 
-from . import classes, competitors, devices, grouping, results, schedule, services, source, systems
+from . import classes, competitors, devices, export, grouping, results, schedule, services, source, systems
 from .forms import AgeClassForm, CompetitorForm, ResultForm, SettingsForm, WeighForm
 from .models import (
     AgeClass,
@@ -708,6 +709,18 @@ def tournament_results(request: HttpRequest, pk: int) -> HttpResponse:
         "tournament/results.html",
         {"tournament": tournament, "groups": groups, "can_manage": can_manage, "playoff": systems.PLAYOFF_NEEDED},
     )
+
+
+@_see_results
+def tournament_results_export(request: HttpRequest, pk: int) -> HttpResponse:
+    """Ergebnisse als Excel-Datei; enthält personenbezogene Daten und wird protokolliert."""
+    tournament = get_object_or_404(Tournament, pk=pk)
+    services.log(tournament, request.user, "export", "Ergebnisse exportiert")
+    response = HttpResponse(export.workbook(tournament), content_type=export.CONTENT_TYPE)
+    name = f"turnier-{tournament.day:%Y-%m-%d}-{slugify(tournament.title) or 'turnier'}.xlsx"
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @manage
