@@ -1,6 +1,6 @@
 # Turniermanagement – Konzept
 
-- Stand: 2026-12-11, Entwurf zur Freigabe
+- Stand: 2026-12-11, zur Freigabe
 - Herkunft: Gespräch mit dem Maintainer; mit „(Vorschlag)“ markierte Punkte hat Claude ergänzt
 
 ## 1. Worum es geht
@@ -83,10 +83,10 @@ Gewählt (mit dem Maintainer): **eine Codebasis mit klarer Grenze.**
   („Turnierpaket“, Abschnitt 7), nicht über Fremdschlüssel. Damit ließe sie sich später ohne Umbau herauslösen.
 - **Hallenmodus** `PORTAL_MODE=hall`: nur Turnier und Hallen-Anmeldung aktiv; Mitglieder, Abrechnung, Mails,
   Push-Benachrichtigungen und nächtliche Jobs aus; eigene lokale Datenbank.
-- **Eigenes, schlankes Image `judo-turnier`** aus demselben Repo (zweites Ziel im Dockerfile, CI baut beide). Es
-  startet fest im Hallenmodus.
+- **Ein Image** für beides; der Hallenmodus wird per Umgebungsvariable gewählt (Maintainer: passt, solange es später
+  leicht abspaltbar bleibt). Ein eigenes Image wäre bei Bedarf ein kleiner Schritt (zweites Ziel im Dockerfile).
 - Verworfen: ein eigenes Projekt (doppelte Pflege von Design, CI, Tests, Renovate bei einem Ein-Personen-Projekt);
-  ein Image ohne Trennung (Turnier und Vereinsverwaltung zu eng verflochten).
+  Turnier ohne klare Grenze in die bestehenden Apps einbauen (nicht mehr abspaltbar).
 
 ## 5. Fachliches
 
@@ -94,6 +94,10 @@ Gewählt (mit dem Maintainer): **eine Codebasis mit klarer Grenze.**
 
 - Ein Turnier gehört zu genau einem **Termin** (ein Turniertag). Ein mehrtägiges Turnier hat je Tag einen Termin und
   damit je Tag einen Turnierplan.
+- **Nachmeldungen und Korrekturen** sind jederzeit möglich, auch in der Halle (Maintainer): Wettkämpfer am
+  Organisationsrechner hinzufügen (Name, Verein, Jahrgang, Geschlecht, Kyu, Gewicht), Daten korrigieren, als „nicht
+  erschienen“ markieren. Beim Zurückspielen schlägt das Portal für Nachgemeldete eine Zuordnung zu einem Mitglied oder
+  externen Teilnehmer vor (Name, Jahrgang, Verein); ohne Zuordnung stehen sie nur in der Ergebnisliste (Vorschlag).
 - Teilnehmer sind die Teilnahmen des Termins mit Status „angemeldet“ (Mitglieder und externe Teilnehmer, ohne
   Übungsleiter-Rollen). Beim Anlegen bzw. Übernehmen werden sie als **Wettkämpfer** in das Turnier kopiert
   (Schnappschuss: Name, Verein, Jahrgang, Geschlecht, Kyu/Dan, gemeldetes Gewicht). Spätere Anmeldungen lassen sich
@@ -201,21 +205,29 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
 
 - Platzierungen je Gruppe, Ergebnisliste je Turnier (Bildschirm, Druck/PDF), Export Excel wie bei Teilnehmerlisten
   (Vorschlag: Urkundendaten als Excel für Serienbrief).
-- Nach dem Turnier zurück ins Portal: Ergebnisliste am Termin sichtbar für Abteilungsleitung und Übungsleiter; Platz
-  am eigenen Mitglied für Eltern (Vorschlag, Umfang bei der Umsetzung klären).
+- Nach dem Turnier zurück ins Portal: **vollständige Ergebnisse unbefristet** (Wettkämpfer-Schnappschüsse, Gruppen,
+  Kämpfe, Platzierungen) am Turnier des Termins (Maintainer). Sichtbar für Abteilungsleitung und Übungsleiter; Eltern
+  sehen den Platz ihres Kindes auf dessen Seite (Vorschlag).
+- **Datenschutz-Regeln für Ergebnisse (Aufbewahrung, Löschen, Auskunft) folgen gesondert** (Maintainer). Bis dahin
+  bleiben Ergebnisse auch erhalten, wenn ein Mitglied oder externer Teilnehmer gelöscht wird; das Turnier hält
+  Schnappschüsse statt Fremdschlüssel, damit spätere Regeln (Anonymisieren, Löschen) ohne Umbau möglich sind.
 
 ## 6. Rollen und Rechte
 
 - **Im Portal (online):** Turnier anlegen und vorbereiten darf die Abteilungsleitung (wie Veranstaltungen verwalten).
-- **In der Halle** (Vorschlag):
-  - **Turnierleitung** am Organisationsrechner: meldet sich lokal an (Passwort wird beim Holen des Turniers gesetzt).
-  - **Geräte** (Waage, Matte 1 … n, Anzeige): koppeln per QR-Code vom Organisationsrechner; jedes Gerät darf nur
-    seine Aufgabe (Waage: wiegen; Matte: Kämpfe dieser Matte führen; Anzeige: nur lesen). Entziehen jederzeit.
-  - Kein Zugriff auf Portal-Benutzer in der Halle.
+- **Turnierleitung:** online ein Benutzer mit Rolle Abteilungsleitung; in der Halle lokale Anmeldung am
+  Organisationsrechner (Passwort wird beim Holen des Turniers gesetzt, Vorschlag). Kein Zugriff auf Portal-Benutzer
+  in der Halle.
+- **Geräte koppeln per QR-Code – online und in der Halle gleich** (Maintainer). Helfer brauchen keinen Benutzer.
+  - Die Turnierleitung erzeugt je Aufgabe einen QR-Code (Waage, Matte 1 … n, Anzeige). Das Gerät bekommt einen
+    Zugang nur für diese Aufgabe in diesem Turnier: Waage wiegt, Matte führt die Kämpfe dieser Matte, Anzeige liest.
+  - Online gilt die Kopplung nur bis zum Ende des Turniertags und ist jederzeit entziehbar; der Code ist lang und
+    zufällig, die Zugriffe sind auf die Turnierseiten der Aufgabe beschränkt (Vorschlag).
+  - Die Kopplung gehört deshalb schon in Ausbaustufe 1 (Waage) bzw. 2 (Kampftische).
 - Änderungen an Einteilung und Ergebnissen werden protokolliert (wer, wann, was) – lokal im Turnier; beim
   Zurückspielen ins Portal-Protokoll übernommen (Vorschlag).
 
-## 7. Hallenmodus, Austausch und Datenschutz
+## 7. Hallenmodus und Austausch
 
 - **Turnierpaket:** versioniertes JSON mit Turnier, Einstellungen, Alters-/Gewichtsklassen, Wettkämpfern
   (Schnappschuss, nur Turnierteilnehmer), Gruppen, Kampfplan, Ergebnissen. Gleiches Format hin und zurück.
@@ -224,10 +236,11 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
     nur für dieses Turnier, befristet) und spielt Ergebnisse damit zurück;
   - ohne Internet: Paket als Datei herunterladen/hochladen (USB-Stick) – beide Richtungen.
 - Wer ist führend: Nach dem Holen gilt der Stand in der Halle; das Portal zeigt das Turnier als „in der Halle“ und
-  sperrt dort die Bearbeitung, bis Ergebnisse zurück sind (Vorschlag; Entsperren von Hand möglich).
-- **Datenschutz:** Auf dem Hallen-Server liegen nur Daten der Turnierteilnehmer. Nach dem Zurückspielen löscht der
-  Hallen-Server das Turnier auf Knopfdruck (Hinweis darauf). Eintrag in ADR und Datenschutz-Doku; Auskunft im Portal
-  enthält Turnierergebnisse eines Mitglieds.
+  sperrt dort die Bearbeitung des Turniers, bis Ergebnisse zurück sind (Vorschlag; Entsperren von Hand möglich). Die
+  Anmeldung zum Termin bleibt offen; spätere Anmeldungen erscheinen in der Halle nicht automatisch, sondern werden dort
+  nachgemeldet.
+- **Daten auf dem Hallen-Server:** nur die der Turnierteilnehmer. Nach dem Zurückspielen lässt sich das Turnier dort
+  auf Knopfdruck löschen (Hinweis darauf).
 - Das Turnier kann auch **ganz im Portal online** laufen (gleiche Oberfläche), z. B. bei einem kleinen Vereinsturnier
   mit gutem Netz. Der Hallenmodus ist für unsichere Netze.
 
@@ -251,14 +264,15 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
 Jede Stufe ist für sich nutzbar und kommt als eigener PR (bzw. mehrere):
 
 1. **Turnierplanung im Portal:** Turnier am Termin, Alters- und Gewichtsklassen mit DJB-Vorlagen, Wettkämpfer
-   übernehmen, Wiegen (online), Gruppenbildung beider Arten mit Vorschlag und Ziehen, Freundschaftskämpfe,
+   übernehmen, Nachmeldungen, Geräte koppeln per QR-Code, Wiegen (online), Gruppenbildung beider Arten mit Vorschlag und Ziehen, Freundschaftskämpfe,
    Kampfsysteme, Kampfplan, Ergebnisse von Hand eintragen, Platzierungen, Ergebnisliste. Schon online nutzbar.
 2. **Kampftisch und Scoreboard:** Bedienung und Anzeige, Ergebnisse direkt vom Tisch, Live-Aktualisierung.
-3. **Hallenmodus:** `PORTAL_MODE=hall`, Image `judo-turnier`, Turnierpaket (Token und Datei), Geräte koppeln,
-   Robustheit bei Aussetzern, Anleitung.
+3. **Hallenmodus:** `PORTAL_MODE=hall`, Turnierpaket (Token und Datei), Zuordnung Nachgemeldeter beim
+   Zurückspielen, Robustheit bei Aussetzern, Anleitung.
 4. **Zuschauer** (später): öffentliche Ansicht im Hallen-WLAN – nächste Kämpfe je Kämpfer/Verein, Ergebnisse; online
    im Portal nach dem Zurückspielen.
 5. **Anmeldung durch Vereine** (später, gesondert zu planen).
+6. **Datenschutz für Ergebnisse** (später, gesondert zu planen).
 
 ## 10. Dem Umsetzer überlassen
 
