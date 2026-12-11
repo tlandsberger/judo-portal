@@ -168,7 +168,8 @@ def weight_class_for(age_class: AgeClass, gender: str, kg: Decimal | None) -> We
     """Kleinste Obergrenze ≥ Gewicht, sonst die „+“-Klasse; ohne Gewicht oder Geschlecht m/w ``None``."""
     if kg is None or gender not in ("m", "w"):
         return None
-    candidates = list(age_class.weight_classes.filter(gender=gender))
+    # .all() statt .filter(), damit vorab geladene Gewichtsklassen (prefetch_related) ohne Abfrage reichen
+    candidates = [w for w in age_class.weight_classes.all() if w.gender == gender]
     bounded = sorted((w for w in candidates if w.upper_kg is not None), key=lambda w: w.upper_kg)  # type: ignore[arg-type,return-value]
     for weight_class in bounded:
         if weight_class.upper_kg is not None and kg <= weight_class.upper_kg:
