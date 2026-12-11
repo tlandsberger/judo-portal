@@ -1,0 +1,40 @@
+{% extends "layouts/page.html" %}
+{% load static %}
+{% block title %}Wiegen – {{ tournament.title }}{% endblock %}
+{% block back_url %}{% if not device %}{% url 'tournament_overview' tournament.pk %}{% endif %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Wiegen{% endblock %}
+{% block intro %}{{ tournament.title }}{% if device %} · {{ device.label }}{% endif %}{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  <label class="flex flex-col gap-1" for="weigh-search">
+    <span class="font-medium">Wettkämpfer suchen</span>
+    <input type="search" id="weigh-search" class="input w-full" placeholder="Name oder Verein" autocomplete="off" data-weigh-search>
+  </label>
+  <p class="hidden text-sm text-base-content/70" data-weigh-empty>Niemand gefunden.</p>
+  {% if rows %}
+  <ul class="flex flex-col gap-3">
+    {% for row in rows %}{% with c=row.competitor %}
+    <li class="rounded-box border border-base-300 p-3" data-weigh-row data-search="{{ c.first_name }} {{ c.last_name }} {{ c.club }}">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+        <strong>{{ c }}</strong>
+        <span class="text-sm text-base-content/70">{{ c.birth_year|default:"–" }}{% if c.club %} · {{ c.club }}{% endif %} · {% if c.reported_kg %}gemeldet {{ c.reported_kg|floatformat:"-1" }} kg{% else %}kein Gewicht gemeldet{% endif %}</span>
+      </div>
+      {% if c.status == "absent" %}<span class="badge badge-soft badge-error">nicht erschienen</span>{% endif %}
+      {% if c.weighed_kg %}<p class="text-sm">Gewogen: <strong>{{ c.weighed_kg|floatformat:"-1" }} kg</strong></p>{% endif %}
+      <form method="post" action="{% url 'tournament_weigh_competitor' tournament.pk c.pk %}" class="mt-2 flex flex-wrap items-end gap-2">{% csrf_token %}
+        <label class="flex flex-col gap-1" for="kg-{{ c.pk }}">
+          <span class="text-sm font-medium">Gewicht (kg)</span>
+          <input type="text" inputmode="decimal" name="kg" id="kg-{{ c.pk }}" class="input w-32{% if row.error %} input-error{% endif %}" value="{{ row.value }}" autocomplete="off"{% if row.error %} aria-invalid="true" aria-describedby="kg-{{ c.pk }}-error"{% endif %}>
+        </label>
+        <button type="submit" class="btn btn-primary">Eintragen</button>
+        {% if c.status != "absent" %}<button type="submit" name="absent" value="1" class="btn">Nicht erschienen</button>{% endif %}
+      </form>
+      {% if row.error %}<p class="mt-1 text-sm text-error" id="kg-{{ c.pk }}-error" role="alert">{{ row.error }}</p>{% endif %}
+    </li>
+    {% endwith %}{% endfor %}
+  </ul>
+  {% else %}<p class="text-sm text-base-content/70">Noch keine Wettkämpfer im Turnier.</p>{% endif %}
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/tournament-weigh.js' %}"></script>{% endblock %}

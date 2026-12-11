@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Gerät koppeln{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md">
+  <div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+    <h1 class="text-2xl font-bold">Gerät koppeln</h1>
+    <p>Dieses Gerät als <strong>{{ device.label }}</strong> für das Turnier <strong>{{ device.tournament.title }}</strong> koppeln?</p>
+    <form method="post">{% csrf_token %}<button type="submit" class="btn btn-primary w-full">Jetzt koppeln</button></form>
+  </div></div>
+</div>
+{% endblock %}

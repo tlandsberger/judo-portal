@@ -118,3 +118,20 @@ def set_status(competitor: Competitor, status: str, by: Any) -> None:
         f"{competitor}: {CompetitorStatus(status).label}",
         {"competitor": competitor.pk, "status": [old, status]},
     )
+
+
+def weigh(competitor: Competitor, kg: Decimal, by: Any) -> None:
+    """Gewicht beim Wiegen eintragen; wer gewogen wird, ist da."""
+    old = competitor.weighed_kg
+    competitor.weighed_kg = kg
+    competitor.weighed_at = timezone.now()
+    competitor.save(update_fields=["weighed_kg", "weighed_at"])
+    services.log(
+        competitor.tournament,
+        by,
+        "competitor_weighed",
+        f"{competitor} gewogen: {kg.normalize():f} kg",
+        {"competitor": competitor.pk, "weighed_kg": [_text(old), str(kg)]},
+    )
+    if competitor.status == CompetitorStatus.ABSENT:
+        set_status(competitor, CompetitorStatus.PRESENT, by)

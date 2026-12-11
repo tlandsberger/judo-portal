@@ -28,4 +28,18 @@ urlpatterns = [
         views.tournament_competitor_status,
         name="tournament_competitor_status",
     ),
+    path("turnier/koppeln/", views.tournament_pair, name="tournament_pair"),
+    path("turnier/koppeln/<str:token>/", views.tournament_pair_token, name="tournament_pair_token"),
+    path("turnier/<int:pk>/geraete/", views.tournament_devices, name="tournament_devices"),
+    path(
+        "turnier/<int:pk>/geraete/<int:device_id>/qr/<str:kind>/",
+        views.tournament_device_qr,
+        name="tournament_device_qr",
+    ),
+    path("turnier/<int:pk>/wiegen/", views.tournament_weigh, name="tournament_weigh"),
+    path(
+        "turnier/<int:pk>/wiegen/<int:competitor_id>/",
+        views.tournament_weigh_competitor,
+        name="tournament_weigh_competitor",
+    ),
 ]

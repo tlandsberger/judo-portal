@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import fields
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from django import forms
@@ -152,3 +153,19 @@ class CompetitorForm(forms.ModelForm):
             "reported_kg": "Beim Termin angegeben oder bei der Nachmeldung genannt.",
             "weighed_kg": "Ergebnis des Wiegens; zählt vor dem gemeldeten Gewicht.",
         }
+
+
+class WeighForm(forms.Form):
+    """Gewicht aus dem Handy-Feld: Komma oder Punkt, ein Nachkommastelle genügt."""
+
+    kg = forms.CharField(label="Gewicht (kg)", max_length=10)
+
+    def clean_kg(self) -> Decimal:
+        raw = (self.cleaned_data["kg"] or "").strip().replace(",", ".")
+        try:
+            value = Decimal(raw)
+        except InvalidOperation:
+            raise forms.ValidationError("Bitte ein Gewicht wie 34,8 eingeben.") from None
+        if not value.is_finite() or not Decimal("1") <= value <= Decimal("300"):
+            raise forms.ValidationError("Bitte ein Gewicht wie 34,8 eingeben.")
+        return value.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)

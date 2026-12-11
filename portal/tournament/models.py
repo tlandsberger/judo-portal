@@ -154,3 +154,43 @@ class TournamentLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.at:%d.%m.%Y %H:%M} {self.summary}"
+
+
+class DeviceTask(models.TextChoices):
+    SCALE = "scale", "Waage"
+    MAT = "mat", "Matte"
+    DISPLAY = "display", "Anzeige"
+
+
+class Device(models.Model):
+    """Gekoppeltes Gerät (Handy an der Waage, Tablet an der Matte, Anzeige) eines Turniers.
+
+    ``token`` steht im QR-Code, ``code`` ist der Einmalcode zum Abtippen; beide gelten nur kurz und einmal. Beim
+    Koppeln entsteht ``access``, das als Cookie im Browser des Geräts liegt.
+    """
+
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="devices")
+    task = models.CharField("Aufgabe", max_length=10, choices=DeviceTask.choices)
+    mat = models.PositiveSmallIntegerField("Matte", null=True, blank=True)
+    label = models.CharField("Bezeichnung", max_length=60)
+    token = models.CharField("Token", max_length=48, unique=True)
+    code = models.CharField("Einmalcode", max_length=6, db_index=True)
+    code_expires_at = models.DateTimeField("Code gültig bis")
+    access = models.CharField("Zugang", max_length=64, blank=True, db_index=True)
+    paired_at = models.DateTimeField("Gekoppelt am", null=True, blank=True)
+    valid_until = models.DateTimeField("Gültig bis")
+    revoked_at = models.DateTimeField("Entzogen am", null=True, blank=True)
+    created_at = models.DateTimeField("Angelegt am", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Gerät"
+        verbose_name_plural = "Geräte"
+        ordering = ["created_at", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.label} ({self.tournament})"
+
+    @property
+    def display_name(self) -> str:
+        """Name als Akteur im Protokoll."""
+        return self.label
