@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
 
 env:
-  PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.65.2-noble
+  PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.0-noble
 
 jobs:
   checks:

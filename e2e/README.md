@@ -12,7 +12,7 @@ docker run -d --name portal-e2e -p 8000:8000 -v /tmp/portal-data:/data \
   -e PORTAL_INITIAL_ADMIN_EMAIL=admin@test.local judo-portal:local
 npm ci
 docker run --rm --network host -v "$PWD":/work -v /tmp/portal-data/mails:/mails -w /work -e MAIL_DIR=/mails \
-  mcr.microsoft.com/playwright:v1.65.2-noble npx playwright test
+  mcr.microsoft.com/playwright:v1.66.0-noble npx playwright test
 ```
 
 - Jeder Lauf braucht einen frischen Container (der erste Administrator nimmt seine Einladung an).
