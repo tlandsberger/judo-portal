@@ -1,0 +1,15 @@
+{% extends "layouts/page.html" %}
+{% block title %}Einstellungen – {{ tournament.title }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Einstellungen{% endblock %}
+{% block intro %}Das sind Zielwerte für den Vorschlag der Gruppen, keine harten Grenzen. Von Hand einteilen kannst du immer. Ein leeres Feld bedeutet die Voreinstellung.{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{% url 'tournament_overview' tournament.pk %}">Abbrechen</a></div>
+  </form>
+</div></div>
+{% endblock %}

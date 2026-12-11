@@ -18,6 +18,7 @@ urlpatterns = [
     path("", include("portal.accounts.urls")),
     path("", include("portal.members.urls")),
     path("", include("portal.events.urls")),
+    path("", include("portal.tournament.urls")),
     path("", include("portal.billing.urls")),
     path("", include("portal.notifications.urls")),
     path("", include("portal.privacy.urls")),

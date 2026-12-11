@@ -1,0 +1,17 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ tournament.title }}{% endblock %}
+{% block back_url %}{% url 'occurrence_detail' tournament.occurrence_id %}{% endblock %}
+{% block back_label %}Zum Termin{% endblock %}
+{% block heading %}{{ tournament.title }}{% endblock %}
+{% block intro %}Turnier am {{ tournament.day|date:"l, d.m.Y" }}.{% endblock %}
+{% block more %}<li><a href="{% url 'tournament_settings' tournament.pk %}"><i class="bi bi-sliders" aria-hidden="true"></i> Einstellungen</a></li>{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-3">
+  <h2 class="card-title">Protokoll</h2>
+  {% if log %}
+  <ul class="flex flex-col gap-1 text-sm">
+    {% for entry in log %}<li>{{ entry.at|date:"d.m.Y H:i" }} · {{ entry.summary }}{% if entry.actor_name %} ({{ entry.actor_name }}){% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="text-sm text-base-content/70">Noch keine Einträge.</p>{% endif %}
+</div></div>
+{% endblock %}

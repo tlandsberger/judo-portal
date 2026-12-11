@@ -1,0 +1,137 @@
+"""Turniere zu einem Termin: Altersklassen, Wettkämpfer und Protokoll.
+
+``occurrence_id`` und die Bezüge ``member_id``/``guest_id`` sind bewusst keine Fremdschlüssel: Die Ergebnisse bleiben
+unbefristet erhalten, auch wenn Termin, Mitglied oder Gast später gelöscht werden.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from django.db import models
+
+
+class TournamentKind(models.TextChoices):
+    OFFICIAL = "official", "Offizielle Klassen"
+    MATCHED = "matched", "Gruppen bilden"
+
+
+class Tournament(models.Model):
+    occurrence_id = models.PositiveIntegerField("Termin", unique=True)
+    title = models.CharField("Titel", max_length=200)
+    day = models.DateField("Tag")
+    kind = models.CharField("Art", max_length=10, choices=TournamentKind.choices, default=TournamentKind.MATCHED)
+    mats = models.PositiveSmallIntegerField("Matten", default=2)
+    settings = models.JSONField("Einstellungen", default=dict, blank=True)
+    created_at = models.DateTimeField("Angelegt am", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Turnier"
+        verbose_name_plural = "Turniere"
+        ordering = ["-day", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.day:%d.%m.%Y})"
+
+
+class AgeClass(models.Model):
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="age_classes")
+    name = models.CharField("Name", max_length=60)
+    min_age = models.PositiveSmallIntegerField("Mindestalter", default=0)
+    max_age = models.PositiveSmallIntegerField("Höchstalter", default=99)
+    mode = models.CharField("Art", max_length=10, choices=TournamentKind.choices, default=TournamentKind.MATCHED)
+    fight_seconds = models.PositiveIntegerField("Kampfzeit (Sekunden)", default=120)
+    golden_score_seconds = models.PositiveIntegerField("Golden Score (Sekunden, 0 = unbegrenzt)", default=0)
+    osaekomi_ippon_seconds = models.PositiveSmallIntegerField("Haltegriff Ippon (Sekunden)", default=20)
+    osaekomi_wazaari_seconds = models.PositiveSmallIntegerField("Haltegriff Waza-ari (Sekunden)", default=10)
+    notes = models.TextField("Hinweise", blank=True)
+    order = models.PositiveSmallIntegerField("Reihenfolge", default=0)
+
+    class Meta:
+        verbose_name = "Altersklasse"
+        verbose_name_plural = "Altersklassen"
+        ordering = ["order", "min_age", "pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class WeightClass(models.Model):
+    class Gender(models.TextChoices):
+        MALE = "m", "männlich"
+        FEMALE = "w", "weiblich"
+
+    age_class = models.ForeignKey(AgeClass, on_delete=models.CASCADE, related_name="weight_classes")
+    gender = models.CharField("Geschlecht", max_length=1, choices=Gender.choices)
+    upper_kg = models.DecimalField("Obergrenze (kg)", max_digits=5, decimal_places=1, null=True, blank=True)
+    order = models.PositiveSmallIntegerField("Reihenfolge", default=0)
+
+    class Meta:
+        verbose_name = "Gewichtsklasse"
+        verbose_name_plural = "Gewichtsklassen"
+        ordering = ["age_class", "gender", "order"]
+
+    def __str__(self) -> str:
+        limit = "+" if self.upper_kg is None else f"-{self.upper_kg.normalize():f}"
+        return f"{self.gender} {limit} kg"
+
+
+class CompetitorStatus(models.TextChoices):
+    PRESENT = "present", "dabei"
+    ABSENT = "absent", "nicht erschienen"
+    WITHDRAWN = "withdrawn", "ausgeschieden"
+
+
+class Competitor(models.Model):
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="competitors")
+    member_id = models.PositiveIntegerField("Mitglied", null=True, blank=True)
+    guest_id = models.PositiveIntegerField("Gast", null=True, blank=True)
+    first_name = models.CharField("Vorname", max_length=100)
+    last_name = models.CharField("Nachname", max_length=100)
+    club = models.CharField("Verein", max_length=120, blank=True)
+    birth_year = models.PositiveSmallIntegerField("Geburtsjahr", null=True, blank=True)
+    gender = models.CharField("Geschlecht", max_length=1, blank=True)
+    grade = models.CharField("Graduierung", max_length=10, blank=True)
+    reported_kg = models.DecimalField("Gemeldetes Gewicht (kg)", max_digits=5, decimal_places=1, null=True, blank=True)
+    weighed_kg = models.DecimalField("Gewogen (kg)", max_digits=5, decimal_places=1, null=True, blank=True)
+    weighed_at = models.DateTimeField("Gewogen um", null=True, blank=True)
+    status = models.CharField(
+        "Status", max_length=10, choices=CompetitorStatus.choices, default=CompetitorStatus.PRESENT
+    )
+    late = models.BooleanField("Nachmeldung", default=False)
+
+    class Meta:
+        verbose_name = "Wettkämpfer"
+        verbose_name_plural = "Wettkämpfer"
+        ordering = ["last_name", "first_name", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.first_name} {self.last_name}"
+
+    @property
+    def weight(self) -> Decimal | None:
+        """Maßgebliches Gewicht: gewogen, sonst gemeldet."""
+        return self.weighed_kg if self.weighed_kg is not None else self.reported_kg
+
+    def age(self, year: int | None = None) -> int | None:
+        if self.birth_year is None:
+            return None
+        return (year if year is not None else date.today().year) - self.birth_year
+
+
+class TournamentLog(models.Model):
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="log")
+    at = models.DateTimeField("Zeitpunkt", auto_now_add=True)
+    actor_name = models.CharField("Wer", max_length=200, blank=True)
+    action = models.CharField("Aktion", max_length=60)
+    summary = models.CharField("Zusammenfassung", max_length=300)
+    changes = models.JSONField("Änderungen", default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "Turnierprotokoll"
+        verbose_name_plural = "Turnierprotokoll"
+        ordering = ["-at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.at:%d.%m.%Y %H:%M} {self.summary}"
