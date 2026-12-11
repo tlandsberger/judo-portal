@@ -218,8 +218,11 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
 - **Turnierleitung:** online ein Benutzer mit Rolle Abteilungsleitung; in der Halle lokale Anmeldung am
   Organisationsrechner (Passwort wird beim Holen des Turniers gesetzt, Vorschlag). Kein Zugriff auf Portal-Benutzer
   in der Halle.
-- **Geräte koppeln per QR-Code – online und in der Halle gleich** (Maintainer). Helfer brauchen keinen Benutzer.
-  - Die Turnierleitung erzeugt je Aufgabe einen QR-Code (Waage, Matte 1 … n, Anzeige). Das Gerät bekommt einen
+- **Geräte koppeln per QR-Code oder Einmalcode – online und in der Halle gleich** (Maintainer). Helfer brauchen keinen Benutzer.
+  - Die Turnierleitung erzeugt je Aufgabe einen QR-Code (Waage, Matte 1 … n, Anzeige). **Daneben steht ein kurzer
+    Einmalcode zum Abtippen** für Geräte ohne Kamera, z. B. Notebooks (Maintainer). Eingabe auf einer festen Seite
+    „Gerät koppeln“; der Code gilt einmal und nur kurz (z. B. 10 Minuten), ohne verwechselbare Zeichen wie beim
+    Schnellzugang (ADR 0020) (Vorschlag). Das Gerät bekommt einen
     Zugang nur für diese Aufgabe in diesem Turnier: Waage wiegt, Matte führt die Kämpfe dieser Matte, Anzeige liest.
   - Online gilt die Kopplung nur bis zum Ende des Turniertags und ist jederzeit entziehbar; der Code ist lang und
     zufällig, die Zugriffe sind auf die Turnierseiten der Aufgabe beschränkt (Vorschlag).
