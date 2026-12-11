@@ -5,6 +5,8 @@ from typing import Any
 
 from django import forms
 
+from . import classes, source
+from .models import AgeClass, Competitor
 from .services import DRAW_MODES, Settings
 
 LABELS = {
@@ -30,6 +32,9 @@ HELP = {
 }
 
 
+POSITIVE = ("group_size", "pool_max", "prepool_max", "pair_bouts")
+
+
 class SettingsForm(forms.Form):
     """Alle Einstellungen des Vorschlags; ein leeres Feld bedeutet die Voreinstellung."""
 
@@ -50,8 +55,9 @@ class SettingsForm(forms.Form):
                     label=label, required=False, min_value=0, help_text=help_text
                 )
             else:
+                minimum = 1 if field.name in POSITIVE else 0
                 self.fields[field.name] = forms.IntegerField(
-                    label=label, required=False, min_value=0, help_text=help_text
+                    label=label, required=False, min_value=minimum, help_text=help_text
                 )
 
     def clean(self) -> dict[str, Any]:
@@ -60,7 +66,89 @@ class SettingsForm(forms.Form):
         for field in fields(Settings):
             if cleaned.get(field.name) in (None, ""):
                 cleaned[field.name] = getattr(defaults, field.name)
+        pool, prepool = cleaned.get("pool_max"), cleaned.get("prepool_max")
+        if (
+            "pool_max" not in self.errors
+            and "prepool_max" not in self.errors
+            and pool is not None
+            and prepool is not None
+            and pool > prepool
+        ):
+            self.add_error("pool_max", "„Jeder gegen jeden bis“ darf nicht größer sein als „K.-o. mit Vorrunde bis“.")
         return cleaned
 
     def to_settings(self) -> Settings:
         return Settings(**{f.name: self.cleaned_data[f.name] for f in fields(Settings)})
+
+
+class AgeClassForm(forms.ModelForm):
+    """Altersklasse mit ihren Gewichtsklassen als Liste, z. B. „-24, -27, +50“ (die „+“-Klasse ist offen)."""
+
+    weights_m = forms.CharField(
+        label="Gewichtsklassen männlich", required=False, help_text="Kommagetrennt, z. B. -24, -27, +50."
+    )
+    weights_w = forms.CharField(label="Gewichtsklassen weiblich", required=False)
+
+    class Meta:
+        model = AgeClass
+        fields = (
+            "name",
+            "min_age",
+            "max_age",
+            "fight_seconds",
+            "golden_score_seconds",
+            "osaekomi_ippon_seconds",
+            "osaekomi_wazaari_seconds",
+            "notes",
+        )
+        widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["weights_m"].initial = classes.format_weights(self.instance, "m")
+            self.fields["weights_w"].initial = classes.format_weights(self.instance, "w")
+
+    def _clean_weights(self, name: str) -> list:
+        try:
+            return classes.parse_weights(self.cleaned_data.get(name, ""))
+        except ValueError:
+            raise forms.ValidationError("Bitte Gewichte wie „-24, -27, +50“ angeben.") from None
+
+    def clean_weights_m(self) -> list:
+        return self._clean_weights("weights_m")
+
+    def clean_weights_w(self) -> list:
+        return self._clean_weights("weights_w")
+
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or {}
+        low, high = cleaned.get("min_age"), cleaned.get("max_age")
+        if low is not None and high is not None and low > high:
+            self.add_error("max_age", "Das Höchstalter darf nicht kleiner sein als das Mindestalter.")
+        return cleaned
+
+    def has_changed(self) -> bool:
+        return super().has_changed()
+
+    def save(self, commit: bool = True) -> AgeClass:
+        instance = super().save(commit=commit)
+        if commit:
+            for gender in ("m", "w"):
+                limits = self.cleaned_data[f"weights_{gender}"]
+                if limits != classes.parse_weights(classes.format_weights(instance, gender)):
+                    classes.set_weights(instance, gender, limits)
+        return instance
+
+
+class CompetitorForm(forms.ModelForm):
+    gender = forms.ChoiceField(label="Geschlecht", required=False, choices=[("", "offen"), *source.GENDER_CHOICES])
+    grade = forms.ChoiceField(label="Graduierung", required=False, choices=[("", "–"), *source.GRADE_CHOICES])
+
+    class Meta:
+        model = Competitor
+        fields = ("first_name", "last_name", "club", "birth_year", "gender", "grade", "reported_kg", "weighed_kg")
+        help_texts = {
+            "reported_kg": "Beim Termin angegeben oder bei der Nachmeldung genannt.",
+            "weighed_kg": "Ergebnis des Wiegens; zählt vor dem gemeldeten Gewicht.",
+        }

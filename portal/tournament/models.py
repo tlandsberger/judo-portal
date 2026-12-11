@@ -83,6 +83,9 @@ class CompetitorStatus(models.TextChoices):
     WITHDRAWN = "withdrawn", "ausgeschieden"
 
 
+GENDER_LABELS = {"m": "männlich", "w": "weiblich", "d": "divers"}
+
+
 class Competitor(models.Model):
     tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="competitors")
     member_id = models.PositiveIntegerField("Mitglied", null=True, blank=True)
@@ -105,9 +108,25 @@ class Competitor(models.Model):
         verbose_name = "Wettkämpfer"
         verbose_name_plural = "Wettkämpfer"
         ordering = ["last_name", "first_name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tournament", "member_id"],
+                condition=models.Q(member_id__isnull=False),
+                name="competitor_unique_member",
+            ),
+            models.UniqueConstraint(
+                fields=["tournament", "guest_id"],
+                condition=models.Q(guest_id__isnull=False),
+                name="competitor_unique_guest",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.first_name} {self.last_name}"
+
+    @property
+    def gender_label(self) -> str:
+        return GENDER_LABELS.get(self.gender, "")
 
     @property
     def weight(self) -> Decimal | None:

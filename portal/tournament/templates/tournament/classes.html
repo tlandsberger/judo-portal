@@ -1,0 +1,24 @@
+{% extends "layouts/page.html" %}
+{% block title %}Klassen – {{ tournament.title }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Klassen{% endblock %}
+{% block intro %}Altersklassen mit Kampfzeiten und Gewichtsklassen. Die Werte stammen aus der DJB-Vorlage und gelten nur für dieses Turnier. Prüfe sie vor dem Turnier gegen die aktuelle Wettkampfordnung.{% endblock %}
+{% block more %}{% if not locked %}<li><button type="submit" form="vorlage-laden"><i class="bi bi-download" aria-hidden="true"></i> DJB-Vorlage laden</button></li>{% endif %}{% endblock %}
+{% block more_forms %}<form id="vorlage-laden" method="post" hidden>{% csrf_token %}<input type="hidden" name="action" value="template"></form>{% endblock %}
+{% block page %}
+{% if locked %}<div role="alert" class="alert alert-soft alert-error mb-4"><i class="bi bi-lock" aria-hidden="true"></i><span>Es gibt schon ausgeloste Kämpfe. Die Klassen lassen sich nicht mehr ändern.</span></div>{% endif %}
+{% if not formset.queryset %}<div role="note" class="alert mb-4"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Noch keine Klassen. Lade die DJB-Vorlage im Menü „Weitere Aktionen“ oder lege eigene Klassen an.</span></div>{% endif %}
+<form method="post" class="flex flex-col gap-4">{% csrf_token %}
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<div role="alert" class="alert alert-soft alert-error">{{ formset.non_form_errors }}</div>{% endif %}
+  {% for form in formset %}
+  <fieldset class="card bg-base-100 shadow-sm"{% if locked %} disabled{% endif %}><div class="card-body gap-3">
+    <legend class="card-title">{% if form.instance.pk %}{{ form.instance.name }}{% else %}Neue Klasse{% endif %}</legend>
+    {{ form }}
+  </div></fieldset>
+  {% endfor %}
+  {% if not locked %}<div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{% url 'tournament_overview' tournament.pk %}">Abbrechen</a></div>{% endif %}
+</form>
+{% endblock %}

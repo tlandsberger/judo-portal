@@ -6,6 +6,10 @@
 {% block intro %}Turnier am {{ tournament.day|date:"l, d.m.Y" }}.{% endblock %}
 {% block more %}<li><a href="{% url 'tournament_settings' tournament.pk %}"><i class="bi bi-sliders" aria-hidden="true"></i> Einstellungen</a></li>{% endblock %}
 {% block page %}
+<div class="mb-4 grid gap-4 sm:grid-cols-2">
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_competitors' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-people" aria-hidden="true"></i> Wettkämpfer</h2><p class="text-sm text-base-content/70">{{ tournament.competitors.count }} Wettkämpfer übernehmen, nachmelden und korrigieren.</p></div></a>
+  <a class="card bg-base-100 shadow-sm" href="{% url 'tournament_classes' tournament.pk %}"><div class="card-body gap-1"><h2 class="card-title"><i class="bi bi-diagram-3" aria-hidden="true"></i> Klassen</h2><p class="text-sm text-base-content/70">{{ tournament.age_classes.count }} Altersklassen mit Gewichtsklassen und Kampfzeiten.</p></div></a>
+</div>
 <div class="card bg-base-100 shadow-sm"><div class="card-body gap-3">
   <h2 class="card-title">Protokoll</h2>
   {% if log %}
