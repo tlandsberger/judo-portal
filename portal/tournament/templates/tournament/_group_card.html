@@ -15,7 +15,7 @@
       {% if card.locked %}<span class="badge badge-ghost">Kämpfe ausgelost</span>{% endif %}
       {% for flag in card.cost.flags %}<span class="badge badge-soft badge-error">{{ flag }}</span>{% endfor %}
     </div>
-    {% if card.single %}<p class="text-sm text-base-content/70">Freundschaftskämpfe vorschlagen</p>{% endif %}
+    {% if card.single %}<p class="text-sm"><a class="link" href="{% url 'tournament_friendlies' card.tournament.pk card.group.pk %}">Freundschaftskämpfe vorschlagen</a></p>{% endif %}
     {% if not card.has_results %}
     <form method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
       <input type="hidden" name="action" value="draw">

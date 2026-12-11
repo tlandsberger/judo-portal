@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, fields
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 
 from . import classes, draw, grouping, source, systems
 from .models import (
@@ -18,6 +18,7 @@ from .models import (
     Group,
     GroupSystem,
     Match,
+    MatchBracket,
     MatchStatus,
     Tournament,
     TournamentKind,
@@ -414,3 +415,92 @@ def undo_draw(g: Group, by: Any) -> None:
     g.save(update_fields=["draw_seed"])
     if deleted:
         log(g.tournament, by, "draw_undone", f"Auslosung von {g.name} zurückgenommen", {"group": g.pk})
+
+
+# Freundschaftskämpfe
+
+
+def bout_counts(tournament: Tournament) -> dict[int, int]:
+    """Zahl der Kämpfe (ohne entfallene, mit geplanten) je Wettkämpfer im ganzen Turnier."""
+    counts: dict[int, int] = {}
+    for white, blue in (
+        Match.objects.filter(group__tournament=tournament).exclude(status=MatchStatus.VOID).values_list("white", "blue")
+    ):
+        for cid in (white, blue):
+            if cid is not None:
+                counts[cid] = counts.get(cid, 0) + 1
+    return counts
+
+
+def suggest_friendlies(c: Competitor, s: Settings, limit: int = 3) -> list[Competitor]:
+    """Gegner für einen Freundschaftskampf: Wer außerhalb der eigenen Gruppe am besten passt (kleinste Kosten für das
+    Paar), bei gleichen Kosten bevorzugt, wer bisher die wenigsten Kämpfe hat. Wer schon gegen ``c`` einen offenen
+    Freundschaftskampf hat, wird nicht noch einmal vorgeschlagen."""
+    taken: set[int] = set()
+    for white, blue in Match.objects.filter(
+        group__tournament=c.tournament, friendly=True, status__in=(MatchStatus.PLANNED, MatchStatus.READY)
+    ).values_list("white", "blue"):
+        if c.pk in (white, blue):
+            taken.update(x for x in (white, blue) if x is not None)
+    counts = bout_counts(c.tournament)
+    own = candidates([c])[0]
+    scored = []
+    for other in c.tournament.competitors.filter(status=CompetitorStatus.PRESENT).exclude(pk=c.pk):
+        if other.pk in taken or (c.group_id is not None and other.group_id == c.group_id):
+            continue
+        pair = grouping.cost([own, candidates([other])[0]], s)
+        scored.append((round(pair.total, 6), counts.get(other.pk, 0), other.pk, other))
+    scored.sort(key=lambda item: item[:3])
+    return [item[3] for item in scored[:limit]]
+
+
+@transaction.atomic
+def add_friendly(g: Group, white: Competitor, blue: Competitor, by: Any) -> Match:
+    """Freundschaftskampf in der Gruppe ``g`` anlegen; ein Kämpfer darf aus einer anderen Gruppe kommen. Er ist sofort
+    bereit, zählt nicht für die Platzierung und rückt nichts weiter."""
+    tournament = g.tournament
+    if white.pk == blue.pk:
+        raise ValueError("Ein Wettkämpfer kann nicht gegen sich selbst kämpfen.")
+    if white.tournament_id != tournament.pk or blue.tournament_id != tournament.pk:
+        raise ValueError("Beide Wettkämpfer müssen zum Turnier gehören.")
+    if not white.status == blue.status == CompetitorStatus.PRESENT:
+        raise ValueError("Beide Wettkämpfer müssen dabei sein.")
+    open_pair = Match.objects.filter(
+        group__tournament=tournament, friendly=True, status__in=(MatchStatus.PLANNED, MatchStatus.READY)
+    ).filter(Q(white=white, blue=blue) | Q(white=blue, blue=white))
+    if open_pair.exists():
+        raise ValueError("Zwischen den beiden gibt es schon einen offenen Freundschaftskampf.")
+    last_slot = g.matches.filter(friendly=True).aggregate(m=Max("slot"))["m"] or 0
+    match = Match.objects.create(
+        group=g,
+        bracket=MatchBracket.FRIENDLY,
+        round=0,
+        slot=last_slot + 1,
+        white=white,
+        blue=blue,
+        friendly=True,
+        mat=g.mat,
+        status=MatchStatus.READY,
+    )
+    log(
+        tournament,
+        by,
+        "friendly_added",
+        f"Freundschaftskampf {white} \u2013 {blue} ({g.name})",
+        {"group": g.pk, "match": match.pk, "white": white.pk, "blue": blue.pk},
+    )
+    return match
+
+
+@transaction.atomic
+def remove_friendly(match: Match, by: Any) -> None:
+    """Freundschaftskampf entfernen, solange er kein Ergebnis hat."""
+    if not match.friendly:
+        raise ValueError("Das ist kein Freundschaftskampf.")
+    if match.status == MatchStatus.DONE:
+        raise ValueError("Der Freundschaftskampf hat schon ein Ergebnis.")
+    group = match.group
+    text = f"{match.white} \u2013 {match.blue}"
+    pk = match.pk
+    match.delete()
+    log(group.tournament, by, "friendly_removed", f"Freundschaftskampf {text} entfernt ({group.name})", {"match": pk})

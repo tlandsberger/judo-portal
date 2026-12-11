@@ -31,6 +31,12 @@ urlpatterns = [
     path("turnier/<int:pk>/gruppen/", views.tournament_groups, name="tournament_groups"),
     path("turnier/<int:pk>/gruppen/verschieben/", views.tournament_move, name="tournament_move"),
     path("turnier/<int:pk>/gruppen/<int:group_id>/", views.tournament_group_action, name="tournament_group_action"),
+    path(
+        "turnier/<int:pk>/gruppen/<int:group_id>/freundschaftskaempfe/",
+        views.tournament_friendlies,
+        name="tournament_friendlies",
+    ),
+    path("turnier/<int:pk>/kampfplan/", views.tournament_schedule, name="tournament_schedule"),
     path("turnier/koppeln/", views.tournament_pair, name="tournament_pair"),
     path("turnier/koppeln/<str:token>/", views.tournament_pair_token, name="tournament_pair_token"),
     path("turnier/<int:pk>/geraete/", views.tournament_devices, name="tournament_devices"),

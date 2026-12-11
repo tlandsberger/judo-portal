@@ -18,9 +18,9 @@ from django.views.decorators.http import require_POST
 
 from portal.accounts.permissions import role_required
 
-from . import classes, competitors, devices, grouping, services, source
+from . import classes, competitors, devices, grouping, schedule, services, source
 from .forms import AgeClassForm, CompetitorForm, SettingsForm, WeighForm
-from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, GroupSystem, Tournament
+from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, GroupSystem, Match, Tournament
 
 _manage_events = role_required(*source.MANAGE_EVENTS)
 
@@ -462,3 +462,104 @@ def tournament_group_action(request: HttpRequest, pk: int, group_id: int) -> Htt
     except (services.GroupLocked, ValueError) as exc:
         messages.error(request, str(exc))
     return redirect("tournament_groups", pk=tournament.pk)
+
+
+# Freundschaftskämpfe
+
+
+@manage
+def tournament_friendlies(request: HttpRequest, pk: int, group_id: int) -> HttpResponse:
+    tournament = get_object_or_404(Tournament, pk=pk)
+    group = get_object_or_404(Group, pk=group_id, tournament=tournament)
+    members = list(group.members.filter(status=CompetitorStatus.PRESENT))
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "add":
+                white = get_object_or_404(Competitor, pk=request.POST.get("white") or 0, tournament=tournament)
+                blue = get_object_or_404(Competitor, pk=request.POST.get("blue") or 0, tournament=tournament)
+                if white.group_id != group.pk:
+                    return HttpResponseBadRequest("Wettkämpfer gehört nicht zur Gruppe")
+                services.add_friendly(group, white, blue, request.user)
+                messages.success(request, f"Freundschaftskampf {white} \u2013 {blue} angelegt.")
+            elif action == "remove":
+                match = get_object_or_404(Match, pk=request.POST.get("match") or 0, group=group, friendly=True)
+                services.remove_friendly(match, request.user)
+                messages.success(request, "Freundschaftskampf entfernt.")
+            else:
+                return HttpResponseBadRequest("Unbekannte Aktion")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("tournament_friendlies", pk=tournament.pk, group_id=group.pk)
+    current = services.settings_of(tournament)
+    counts = services.bout_counts(tournament)
+    everyone = list(tournament.competitors.filter(status=CompetitorStatus.PRESENT))
+    rows = [
+        {
+            "competitor": c,
+            "suggestions": [
+                {"competitor": o, "bouts": counts.get(o.pk, 0)} for o in services.suggest_friendlies(c, current)
+            ],
+            "others": [o for o in everyone if o.pk != c.pk],
+        }
+        for c in members
+    ]
+    friendlies = group.matches.filter(friendly=True).select_related("white", "blue").order_by("slot", "pk")
+    return render(
+        request,
+        "tournament/friendly_form.html",
+        {"tournament": tournament, "group": group, "rows": rows, "friendlies": friendlies},
+    )
+
+
+# Kampfplan
+
+
+@manage
+def tournament_schedule(request: HttpRequest, pk: int) -> HttpResponse:
+    tournament = get_object_or_404(Tournament, pk=pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "assign":
+                schedule.assign_mats(tournament)
+                schedule.order(tournament)
+                services.log(tournament, request.user, "mats_assigned", "Gruppen auf Matten verteilt")
+                messages.success(request, "Die Gruppen sind auf die Matten verteilt.")
+            elif action == "order":
+                schedule.order(tournament)
+                services.log(tournament, request.user, "schedule_ordered", "Kampfplan neu geordnet")
+                messages.success(request, "Der Kampfplan ist neu geordnet.")
+            elif action == "set_mat":
+                group = get_object_or_404(Group, pk=request.POST.get("group") or 0, tournament=tournament)
+                mat = request.POST.get("mat", "")
+                schedule.set_mat(group, int(mat) if mat.isdigit() else 0, request.user)
+                schedule.order(tournament)
+                messages.success(request, f"{group.name} ist Matte {group.mat} zugeordnet.")
+            else:
+                return HttpResponseBadRequest("Unbekannte Aktion")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("tournament_schedule", pk=tournament.pk)
+    mats = []
+    for number in range(1, max(tournament.mats, 1) + 1):
+        queue = schedule.queue(tournament, number)
+        seconds = sum(schedule.match_seconds(m.group) for m in queue)
+        mats.append({"number": number, "queue": queue, "minutes": round(seconds / 60)})
+    groups = [
+        g
+        for g in tournament.groups.prefetch_related("matches")
+        if any(m.status in schedule.OPEN for m in g.matches.all())
+    ]
+    unassigned = [g for g in groups if g.mat is None]
+    return render(
+        request,
+        "tournament/schedule.html",
+        {
+            "tournament": tournament,
+            "mats": mats,
+            "groups": groups,
+            "mat_numbers": range(1, max(tournament.mats, 1) + 1),
+            "unassigned": unassigned,
+        },
+    )
