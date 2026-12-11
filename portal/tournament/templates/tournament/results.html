@@ -21,7 +21,7 @@
       <div class="overflow-x-auto">
         <table class="table table-sm">
           <caption class="sr-only">Platzierungen {{ entry.group.name }}</caption>
-          <thead><tr><th scope="col">Platz</th><th scope="col">Wettkämpfer</th><th scope="col">Verein</th><th scope="col" class="text-right">Siege</th><th scope="col" class="text-right">Punkte</th></tr></thead>
+          <thead class="text-base-content/70"><tr><th scope="col">Platz</th><th scope="col">Wettkämpfer</th><th scope="col">Verein</th><th scope="col" class="text-right">Siege</th><th scope="col" class="text-right">Punkte</th></tr></thead>
           <tbody>
           {% for p in entry.placements %}
             <tr>
@@ -35,7 +35,7 @@
           </tbody>
         </table>
       </div>
-      {% else %}<p class="text-sm text-base-content/70">Noch keine Platzierung.</p>{% endif %}
+      {% else %}<p class="text-sm text-base-content/70">{% if entry.decided %}Noch keine Platzierung.{% else %}Noch keine Ergebnisse.{% endif %}</p>{% endif %}
       {% if entry.ranking %}{% include "tournament/_manual_ranking.html" with ranking=entry.ranking group=entry.group back="results" %}{% endif %}
       {% if entry.matches %}
       <details class="collapse collapse-arrow border border-base-300">

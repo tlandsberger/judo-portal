@@ -40,7 +40,7 @@ def workbook(t: Tournament) -> bytes:
     placements = _sheet(book, "Platzierungen", PLACEMENT_COLUMNS, first=True)
     fights = _sheet(book, "Kämpfe", MATCH_COLUMNS)
     for group in t.groups.all():
-        for p in results.placements(group):
+        for p in results.placements(group) if results.has_results(group) else []:
             c = p.competitor
             placements.append([group.name, p.place, c.last_name, c.first_name, c.club, c.birth_year])
         for m in services.group_matches(group):

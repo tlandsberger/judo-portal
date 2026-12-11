@@ -94,8 +94,17 @@ def test_placements_for_member_needs_decided_match(head, tournament):
     people[0].member_id = 99
     people[0].save()
     assert services.placements_for_member(99) == []
-    run_group = results.record
     a, b = people[0], people[1]
-    run_group(bout(group, a, b), a, "ippon", head)
+    results.record(bout(group, a, b), a, "ippon", head)
     placed = services.placements_for_member(99)
     assert [(p.place, p.title, p.group) for p in placed] == [(1, tournament.title, group.name)]
+
+
+def test_undecided_group_has_no_placements_in_page_and_export(client, head, tournament):
+    make_group(tournament, 3)
+    client.force_login(head)
+    html = client.get(reverse("tournament_results", args=[tournament.pk])).content.decode()
+    assert "Noch keine Ergebnisse." in html
+    assert "Platz</th>" not in html
+    book = load_workbook(BytesIO(export.workbook(tournament)))
+    assert len(list(book["Platzierungen"].values)) == 1

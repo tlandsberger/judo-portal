@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from portal.events.tests.conftest import make_occurrence
@@ -106,3 +107,9 @@ def test_weigh_page_lists_competitors(scale_client, tournament, anna) -> None:
 def test_weigh_requires_post(scale_client, tournament, anna) -> None:
     url = reverse("tournament_weigh_competitor", args=[tournament.pk, anna.pk])
     assert scale_client.get(url).status_code == 405
+
+
+def test_weigh_message_keeps_final_period(scale_client, tournament, anna) -> None:
+    response = _post(scale_client, tournament, anna, kg="34.8")
+    texts = [m.message for m in get_messages(response.wsgi_request)]
+    assert texts == ["Anna Muster: 34,8 kg eingetragen."]

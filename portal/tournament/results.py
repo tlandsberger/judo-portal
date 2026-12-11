@@ -124,6 +124,11 @@ def _has_result(m: Match) -> bool:
     return m.status == MatchStatus.DONE and m.white_id is not None and m.blue_id is not None
 
 
+def has_results(g: Group) -> bool:
+    """Gibt es in der Gruppe mindestens einen entschiedenen Kampf (ohne Freundschaftskämpfe und Freilose)?"""
+    return any(_has_result(m) for m in g.matches.filter(friendly=False, status=MatchStatus.DONE))
+
+
 def _dependents(m: Match) -> list[Match]:
     """Folgekämpfe, die nach einer Korrektur neu besetzt werden; ``CorrectionBlocked``, wenn einer ein Ergebnis hat."""
     group = m.group

@@ -359,11 +359,10 @@ def tournament_weigh_competitor(request: HttpRequest, pk: int, competitor_id: in
     if not form.is_valid():
         return _weigh_page(request, tournament, {competitor.pk: form.errors["kg"][0]})
     competitors.weigh(competitor, form.cleaned_data["kg"], _actor(request))
-    messages.success(
-        request, f"{competitor}: {form.cleaned_data['kg'].normalize():f} kg eingetragen.".replace(".", ",")
-    )
+    kg = f"{form.cleaned_data['kg'].normalize():f}".replace(".", ",")
+    messages.success(request, f"{competitor}: {kg} kg eingetragen.")
     if drawn and competitor.status == CompetitorStatus.ABSENT:
-        messages.info(
+        messages.warning(
             request,
             f"{competitor} bleibt „nicht erschienen“, die Kämpfe sind schon ausgelost. Ändern kann das die "
             "Turnierleitung.",
@@ -691,13 +690,15 @@ def tournament_results(request: HttpRequest, pk: int) -> HttpResponse:
         matches = services.group_matches(group)
         if not any(not m.friendly for m in matches):
             continue
-        placed = results.placements(group)
+        decided = results.has_results(group)
+        placed = results.placements(group) if decided else []
         for m in matches:
             m.outcome = results.RESULT_LABELS.get(m.result, "")  # type: ignore[attr-defined]
         groups.append(
             {
                 "group": group,
                 "placements": placed,
+                "decided": decided,
                 "playoff": results.playoff_needed(group, placed),
                 "finished": all(m.status in systems.CLOSED for m in matches if not m.friendly),
                 "matches": matches if can_manage else [],

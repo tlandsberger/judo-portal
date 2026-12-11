@@ -1,0 +1,125 @@
+{% load help %}
+<p>Mit dem Turnier planst du einen Turniertag im Portal: Wettkämpfer übernehmen, wiegen, Gruppen bilden, auslosen, Kämpfe auf Matten verteilen und Ergebnisse eintragen. Das Kapitel ist für die Turnierleitung. Anlegen und bearbeiten dürfen die Abteilungsleitung und der Administrator.</p>
+<p>Das Portal macht Vorschläge und rechnet mit. Entscheiden tust du: Alle Werte in den Einstellungen sind Zielwerte, keine Grenzen. Von Hand einteilen und ändern geht immer.</p>
+{% screenshot "turnier-uebersicht" "Übersicht eines Turniers mit Wettkämpfern, Klassen, Gruppen, Kampfplan, Geräten, Wiegen und Ergebnissen" %}
+
+<h2 id="anlegen">Turnier anlegen</h2>
+<ol>
+  <li>Öffne den Termin, an dem das Turnier stattfindet (ein Turnier gehört zu genau einem Termin, also zu einem Turniertag).</li>
+  <li>Wähle <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Turnier anlegen</strong>. Danach steht dort <strong>Turnier öffnen</strong>.</li>
+  <li>Die Übersicht führt zu allen Schritten: <strong>Wettkämpfer</strong>, <strong>Klassen</strong>, <strong>Gruppen</strong>, <strong>Kampfplan</strong>, <strong>Geräte</strong>, <strong>Wiegen</strong> und <strong>Ergebnisse</strong>. Unten steht das <strong>Protokoll</strong> des Turniers: Jede Änderung mit Zeit und Name.</li>
+</ol>
+
+<h2 id="einstellungen">Einstellungen</h2>
+<p>Über <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Einstellungen</strong>. Das sind Zielwerte für den Vorschlag der Gruppen. Das Portal überschreitet sie, wenn es sonst jemanden ausschließen müsste, und markiert die Überschreitung auf der Gruppenkarte. Ein leeres Feld bedeutet die Voreinstellung.</p>
+<ul>
+  <li><strong>Zielgröße einer Gruppe</strong> (4): So viele Wettkämpfer soll eine Gruppe möglichst haben. Abweichungen kosten etwas, sind aber erlaubt.</li>
+  <li><strong>Gewichtsabstand in Prozent vom Leichtesten</strong> (15): Bis hierhin gilt der Abstand als unproblematisch. Je weiter darüber, desto stärker spricht der Vorschlag dagegen. Ab etwa 18 % lohnt sich meist eine Einzelgruppe.</li>
+  <li><strong>Altersabstand in Jahrgängen</strong> (2): Spanne vom ältesten zum jüngsten Jahrgang der Gruppe.</li>
+  <li><strong>Graduierungsabstand in Stufen</strong> (3): Fällt wenig ins Gewicht. Der Verein berücksichtigt das Leistungsniveau sonst selbst.</li>
+  <li><strong>Gewicht, Alter, Graduierung gewichten</strong> (3, 2, 0,5): Wie stark ein Merkmal beim Vorschlag zählt.</li>
+  <li><strong>Aufschlag bei gemischten Geschlechtern</strong> (20): Mädchen und Jungen kommen getrennt in Gruppen, außer es ist deutlich besser. Wettkämpfer mit Geschlecht „d“ oder ohne Angabe passen in beide Gruppen.</li>
+  <li><strong>Jeder gegen jeden bis</strong> (5) und <strong>K.-o. mit Vorrunde bis</strong> (8): Grenzen für das Kampfsystem, siehe <a href="#auslosen">Auslosen und Kampfsysteme</a>.</li>
+  <li><strong>Auslosung</strong> (zufällig): „zufällig“ oder „Vereine trennen“. Je Gruppe änderbar.</li>
+  <li><strong>Mindestpause in Kämpfen</strong> (2): So viele Kämpfe anderer liegen im Kampfplan mindestens zwischen zwei Kämpfen derselben Person.</li>
+  <li><strong>Kämpfe beim Freundschaftskampf</strong> (3): Bei Zweiergruppen und Freundschaftskämpfen wird bis zu dieser Zahl gekämpft; ist die Entscheidung gefallen, entfallen die übrigen.</li>
+</ul>
+
+<h2 id="klassen">Klassen</h2>
+<p>Unter <strong>Klassen</strong> stehen die Altersklassen mit Kampfzeit, Golden Score, Haltezeiten und Gewichtsklassen. Bei einem neuen Turnier ist die Liste leer.</p>
+<ol>
+  <li>Wähle <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>DJB-Vorlage laden</strong>.</li>
+  <li>Prüfe die Werte gegen die aktuelle Wettkampfordnung des DJB und ändere, was abweicht. Gewichtsklassen schreibst du kommagetrennt, z. B. „-24, -27, +50“. Bei <strong>Art</strong> wählst du je Altersklasse „Offizielle Klassen“ (feste Gewichtsklassen) oder „Gruppen bilden“ (Vorschlag nach den Einstellungen). Beides kann in einem Turnier vorkommen.</li>
+  <li><strong>Speichern</strong>. Du kannst eigene Klassen ergänzen.</li>
+</ol>
+<p>Die Klassen gelten nur für dieses Turnier. Sind schon Kämpfe ausgelost, lassen sie sich nicht mehr ändern.</p>
+
+<h2 id="wettkaempfer">Wettkämpfer</h2>
+<ul>
+  <li><strong>Übernehmen:</strong> Holt alle angemeldeten Teilnehmer des Termins (Mitglieder und externe Teilnehmer, ohne Übungsleiter). Du kannst das wiederholen, wenn sich später noch jemand anmeldet; wer schon im Turnier ist, bleibt unverändert. Das Turnier hält eine Kopie von Name, Verein, Jahrgang, Geschlecht, Graduierung und Gewicht. Spätere Änderungen am Mitglied wirken sich nicht aus.</li>
+  <li><strong>Nachmelden:</strong> Über <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → Nachmelden für alle, die nicht am Termin angemeldet waren. Auch am Turniertag.</li>
+  <li><strong>Korrigieren:</strong> Auf den Namen tippen, Daten ändern, <strong>Speichern</strong>. Jede Änderung steht im Protokoll.</li>
+  <li><strong>Status:</strong> „dabei“, „nicht erschienen“ oder „ausgeschieden“, in der Zeile wählen und <strong>Setzen</strong>. Wer nicht erschienen ist, kommt in keine Gruppe.</li>
+</ul>
+<p><strong>Nach der Auslosung:</strong> Setzt du jemanden auf „nicht erschienen“ oder „ausgeschieden“, fragt das Portal nach. Offene Kämpfe gehen als Fusen-gachi oder Kiken an die Gegner. Das lässt sich in dieser Version nicht zurücknehmen. Falsche Ergebnisse korrigierst du über die Kämpfe.</p>
+
+<h2 id="geraete">Geräte koppeln</h2>
+<p>Handys und Tablets arbeiten mit, ohne dass die Helfer ein Benutzerkonto brauchen.</p>
+<ol>
+  <li>Öffne <strong>Geräte</strong> und tippe auf <strong>Waage hinzufügen</strong>. Es erscheinen ein QR-Code und ein Einmalcode (sechs Zeichen, z. B. „7KQ-4MX“).</li>
+  <li>Am Gerät: den QR-Code mit der Kamera scannen und <strong>Jetzt koppeln</strong> tippen. Oder die Seite <strong>Gerät koppeln</strong> öffnen und den Einmalcode eintippen.</li>
+  <li>Der Code gilt <strong>10 Minuten</strong> und nur einmal. Danach steht das Gerät unter <strong>Gekoppelte Geräte</strong>.</li>
+</ol>
+<ul>
+  <li>Ein Gerät darf nur die Aufgabe, für die es gekoppelt ist (Waage: Wiegen) und nur in diesem Turnier.</li>
+  <li>Die Kopplung gilt bis zum Ende des Turniertags. Mit <strong>Entziehen</strong> endet sie sofort, zum Beispiel wenn ein Handy verloren geht.</li>
+  <li>Teile den QR-Code und den Einmalcode nur mit den Helfern, die ihn brauchen.</li>
+</ul>
+{% screenshot "turnier-geraete" "Geräte mit QR-Code und Einmalcode zum Koppeln" %}
+
+<h2 id="wiegen">Wiegen</h2>
+<p>Auf <strong>Wiegen</strong> (am Organisationsrechner oder am gekoppelten Handy der Waage) suchst du den Wettkämpfer nach Namen oder Verein, trägst das Gewicht in kg ein (Komma oder Punkt) und tippst <strong>Eintragen</strong>. Das gewogene Gewicht ersetzt das gemeldete. Wer nicht kommt, bekommt <strong>Nicht erschienen</strong>. Nach der Auslosung ist das über die Wettkämpfer-Liste möglich.</p>
+<p>Wiegst du nach dem Bilden der Gruppen noch jemanden, zeigt seine Zeile „Gewicht nach Einteilung geändert“. Mach dann einen neuen Vorschlag oder verschiebe ihn von Hand.</p>
+
+<h2 id="gruppen">Gruppen bilden</h2>
+<p>Unter <strong>Gruppen</strong> teilst du die Wettkämpfer ein. Wettkämpfer in einer Altersklasse mit der Art „Offizielle Klassen“ kommen nach Geschlecht und Gewichtsklasse in ihre Gruppe, alle anderen nach dem Vorschlag aus den Einstellungen.</p>
+<ol>
+  <li><strong>Vorschlag übernehmen:</strong> Das Portal bildet Gruppen und zeigt sie als Karten mit Geschlecht, Jahrgängen, Gewichtsspanne in kg und Prozent und Graduierungen. Der Vorschlag ersetzt alle Gruppen, die nicht festgehalten sind und noch keine Kämpfe haben. Bei gleichen Daten kommt immer derselbe Vorschlag.</li>
+  <li><strong>Verschieben:</strong> Ziehe einen Wettkämpfer auf eine andere Karte. Ohne Ziehen geht es mit der Auswahl <strong>In Gruppe …</strong> und <strong>Verschieben</strong>. Wer in keiner Gruppe ist, steht auf der Karte <strong>Ohne Gruppe</strong>.</li>
+  <li><strong>festhalten:</strong> Eine festgehaltene Gruppe bleibt bei einem neuen Vorschlag, wie sie ist.</li>
+  <li><strong>Teilen oder zusammenlegen:</strong> Hake Wettkämpfer an und tippe <strong>Ausgewählte abteilen</strong>, um eine neue Gruppe zu bilden. Mit <strong>Zusammenlegen</strong> kommt die Gruppe in eine andere. Das geht nur, solange noch keine Kämpfe ausgelost sind.</li>
+  <li><strong>Markierungen:</strong> Liegt eine Gruppe über einem Zielwert (Gewicht, Alter, Graduierung, gemischtes Geschlecht), steht das als rote Markierung auf der Karte. Sie ist ein Hinweis, kein Verbot. Nach jeder Änderung rechnet das Portal neu.</li>
+</ol>
+{% screenshot "turnier-gruppen" "Gruppen als Karten mit Spannweiten, Markierungen und der Karte Ohne Gruppe" %}
+<p><strong>Einzelgruppe und Freundschaftskämpfe:</strong> Passt jemand zu niemandem, schlägt das Portal eine Einzelgruppe vor. Der Wettkämpfer wird kampflos Platz 1. Auf der Karte öffnest du <strong>Freundschaftskämpfe vorschlagen</strong>: Du siehst passende Gegner mit Jahrgang, Gewicht und Zahl der bisherigen Kämpfe und übernimmst einen mit <strong>übernehmen</strong>, oder du wählst einen anderen Gegner, auch aus einer anderen Gruppe. Freundschaftskämpfe laufen wie andere Kämpfe auf der Matte, zählen aber nicht für Platzierung und Wertung. Wer einen Freundschaftskampf hat, dessen Gruppe ist gesperrt, bis du ihn mit <strong>entfernen</strong> zurücknimmst.</p>
+
+<h2 id="auslosen">Auslosen und Kampfsysteme</h2>
+<p>Auf der Gruppenkarte stellst du Kampfsystem und Auslosung ein und tippst <strong>Auslosen</strong>.</p>
+<table class="table">
+  <thead><tr><th>Wettkämpfer in der Gruppe</th><th>System</th></tr></thead>
+  <tbody>
+    <tr><td>bis 5</td><td><strong>Pool:</strong> jeder gegen jeden. Platz nach Siegen, dann nach Punkten, bei zwei Gleichen nach dem direkten Vergleich.</td></tr>
+    <tr><td>6 bis 8</td><td><strong>Vorgepooltes K.-o.:</strong> zwei Pools, danach Halbfinale über Kreuz und Finale. Es gibt zwei dritte Plätze und keinen Kampf um Platz 3.</td></tr>
+    <tr><td>ab 9</td><td><strong>Doppel-K.-o.:</strong> Hauptrunde mit Freilosen, Trostrunden und Kampf um Platz 3.</td></tr>
+  </tbody>
+</table>
+<p>Die Grenzen stehen in den Einstellungen (Jeder gegen jeden bis, K.-o. mit Vorrunde bis). Je Gruppe wählst du ein anderes System über die Auswahl auf der Karte.</p>
+<ul>
+  <li><strong>Zufällig:</strong> Die Setzung ist völlig zufällig.</li>
+  <li><strong>Vereine trennen:</strong> Wettkämpfer desselben Vereins treffen möglichst spät aufeinander. Im Pool betrifft das nur die Reihenfolge.</li>
+  <li>Mit <strong>Neu auslosen</strong> losst du noch einmal; mit <strong>Auslosung zurücknehmen</strong> löschst du die Kämpfe, solange noch kein Ergebnis vorliegt. Die Auslosung ist gespeichert und lässt sich nachvollziehen.</li>
+  <li><strong>Trostrunde:</strong> Die Verlierer der Hauptrunde kommen abwechselnd über Kreuz in die Trostrunde, damit sie dort nicht auf einen früheren Gegner treffen. Bis 16 Wettkämpfer klappt das immer. Bei größeren Gruppen kann es Wiederholungen geben; solche Kämpfe tragen den Hinweis „Wiederholung“.</li>
+  <li>Im Pool zu viert lassen sich zwei direkt aufeinanderfolgende Kämpfe nicht vermeiden.</li>
+</ul>
+
+<h2 id="kampfplan">Kampfplan und Matten</h2>
+<ol>
+  <li>Öffne <strong>Kampfplan</strong> und tippe auf <strong>Matten verteilen</strong>. Jede Gruppe kämpft auf einer Matte; das Portal gleicht die Dauer aus. Standard sind zwei Matten; eine andere Zahl stellt der Administrator in der technischen Verwaltung beim Turnier ein. Du kannst jede Gruppe unter <strong>Gruppen und Matten</strong> mit <strong>Zuordnen</strong> einer anderen Matte geben.</li>
+  <li>Je Matte siehst du die Kämpfe in Reihenfolge mit Weiß und Blau, Verein und der geschätzten Dauer. Zwischen zwei Kämpfen derselben Person liegt mindestens die Mindestpause aus den Einstellungen.</li>
+  <li><strong>Ergebnis</strong> zeigt ein Knopf bei jedem Kampf, der bereit ist. Kämpfe, deren Teilnehmer noch nicht feststehen (K.-o.), stehen am Ende der Matte und kommen mit dem Ergebnis des Vorkampfs dran.</li>
+  <li>Neu bereite Kämpfe werden ans Ende der Matte gehängt, damit die Nummern am Tisch gleich bleiben. Willst du die Reihenfolge neu rechnen, wähle <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Neu ordnen</strong>.</li>
+</ol>
+{% screenshot "turnier-kampfplan" "Kampfplan mit zwei Matten und den nächsten Kämpfen" %}
+
+<h2 id="ergebnisse-eintragen">Ergebnisse eintragen und korrigieren</h2>
+<p>Ergebnisse trägst du von Hand ein, am Kampfplan oder unter <strong>Ergebnisse</strong> mit <strong>Ergebnis</strong> bzw. <strong>Ergebnis eintragen</strong>.</p>
+<ol>
+  <li>Wähle den <strong>Sieger</strong> (Weiß oder Blau) und die <strong>Wertung</strong>: Ippon, Waza-ari, Entscheidung (Yuko/Hantei), Hansoku-make, Fusen-gachi oder Kiken. Nur im Freundschaftskampf gibt es auch „Unentschieden“.</li>
+  <li><strong>Speichern</strong>. Im K.-o. rückt der Sieger in den nächsten Kampf; im Doppel-K.-o. kommt der Verlierer in die Trostrunde.</li>
+  <li><strong>Korrigieren:</strong> Bei einem entschiedenen Kampf steht in der Liste unter Ergebnisse <strong>Korrigieren</strong>. Das geht nur, solange kein Folgekampf ein Ergebnis hat. Sonst korrigierst du zuerst den Folgekampf.</li>
+</ol>
+<p>Ein Wettkämpfer, der ausscheidet (<a href="#wettkaempfer">„ausgeschieden“ oder „nicht erschienen“</a>), verliert seine offenen Kämpfe per Fusen-gachi bzw. Kiken. Im K.-o. mit Vorrunde bekommt ein ausgefallener Pool-Zweiter trotzdem Platz 3, weil es keinen Kampf um Platz 3 gibt.</p>
+
+<h2 id="gleichstand">Gleichstand und Reihung</h2>
+<p>Bleibt in einer Gruppe nach Siegen, Punkten und direktem Vergleich ein Gleichstand, steht bei den Platzierungen der Hinweis „Stichkampf nötig“ und der Block <strong>Reihung festlegen</strong> („Stichkampf austragen, danach Reihung festlegen“). Den Stichkampf trägst du im Portal nicht ein. Lass ihn außerhalb des Systems kämpfen und lege dann die Reihenfolge von Hand fest:</p>
+<ol>
+  <li>Ordne die gleichstehenden Wettkämpfer in der gewünschten Reihenfolge.</li>
+  <li>Tippe <strong>Reihung festlegen</strong>. Danach steht „festgelegt“ dabei. Das gilt nur für die gleichstehenden Plätze.</li>
+  <li><strong>Reihung aufheben</strong> nimmt es zurück.</li>
+</ol>
+<p>Im vorgepoolten K.-o. bleibt das Halbfinale leer, solange mehr als zwei im Pool gleichstehen. Lege erst die Reihung fest.</p>
+
+<h2 id="ergebnisliste">Ergebnisliste und Excel</h2>
+<p>Unter <strong>Ergebnisse</strong> stehen die Platzierungen je Gruppe mit Verein, Siegen und Punkten, darunter die Kämpfe. Gruppen, in denen noch gekämpft wird, tragen „läuft noch“. Mit <strong>Excel</strong> lädst du die Liste als Datei (z. B. für Urkunden und Serienbriefe). Sie enthält personenbezogene Daten; geh sorgsam damit um.</p>
+<p>Die Ergebnisse bleiben am Turnier gespeichert. Die Ergebnisseite sehen Abteilungsleitung, Administrator und Übungsleiter. Mitglieder und Eltern sehen den Platz auf der Seite des Mitglieds im Abschnitt <strong>Turniere</strong>. Regeln zur Aufbewahrung der Ergebnisse folgen noch.</p>
+{% screenshot "turnier-ergebnisse" "Ergebnisse mit Platzierungen und Kämpfen je Gruppe" %}
