@@ -171,6 +171,13 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
 
 - Wertung im Pool (Siege, Unterwertungen, direkter Vergleich) und Ablauf des Doppel-K.-o. mit Trostrunde nach DJB-WKO;
   der Umsetzer recherchiert die genauen Regeln (Platz 3 doppelt usw.).
+- **Doppelte Begegnungen vermeiden** (Maintainer): Im Doppel-K.-o. werden Verlierer so in die Trostrunde gesetzt,
+  dass sie dort möglichst nicht erneut auf einen früheren Gegner treffen (Verlierer der oberen Hälfte in die
+  Trostrunde der unteren und umgekehrt, wie im DJB-System üblich; wo das nicht reicht, Tausch gleichwertiger
+  Positionen). Lässt sich eine Wiederholung nicht vermeiden, zeigt der Kampfplan sie an. Gleiches im vorgepoolten
+  K.-o.: Halbfinale über Kreuz, damit Pool-Gegner frühestens im Finale wieder aufeinandertreffen.
+- **Auslosung** (Vorschlag): Kämpfer desselben Vereins werden in der ersten Runde und möglichst in verschiedenen
+  Hälften getrennt; Auslosung reproduzierbar und von Hand änderbar, solange die Gruppe noch nicht gekämpft hat.
 - Gruppe mit 2 Kämpfern: Pool mit einem oder mehreren Kämpfen (best of 3, einstellbar, Vorschlag).
 
 ### 5.6 Freundschaftskämpfe
