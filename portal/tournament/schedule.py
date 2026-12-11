@@ -10,9 +10,10 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
+from django.db.models import F, Max
 
 from . import services
-from .models import Group, Match, MatchStatus, Tournament
+from .models import Group, Match, MatchResult, MatchStatus, Tournament
 
 DEFAULT_FIGHT_SECONDS = 180
 CHANGEOVER_SECONDS = 60
@@ -140,18 +141,18 @@ def order(t: Tournament) -> None:
         counters[mat] = (last or 0) + 1
 
     history: list[set[int]] = []
-    if min_rest > 0:  # zuletzt entschiedene Kämpfe zählen für die Pause mit
-        decided = []
-        for mat in ready:
-            decided += list(
-                Match.objects.filter(group__tournament=t, mat=mat, status=MatchStatus.DONE)
-                .exclude(order=None)
-                .exclude(white=None)
-                .exclude(blue=None)
-                .order_by("-order")[:min_rest]
-            )
-        decided.sort(key=lambda m: (m.order or 0, m.mat or 0))
-        history = [{c for c in (m.white_id, m.blue_id) if c} for m in decided[-min_rest:]]
+    if min_rest > 0:  # zuletzt entschiedene Kämpfe (aller Matten) zählen für die Pause mit
+        decided = list(
+            Match.objects.filter(group__tournament=t, status=MatchStatus.DONE)
+            .exclude(white=None)
+            .exclude(blue=None)
+            .exclude(decided_at=None, order=None)
+            .exclude(result__in=(MatchResult.FUSEN, MatchResult.KIKEN))  # nicht gekämpft: keine Pause nötig
+            # nach Zeitpunkt der Entscheidung; ältere Kämpfe ohne Zeitpunkt nach Reihenfolge und Matte davor
+            .order_by(F("decided_at").desc(nulls_last=True), F("order").desc(nulls_last=True), "-mat", "-pk")[:min_rest]
+        )
+        decided.reverse()
+        history = [{c for c in (m.white_id, m.blue_id) if c} for m in decided]
     last_group: dict[int, int | None] = dict.fromkeys(ready)
     while any(ready.values()):
         for mat, pool in ready.items():
@@ -164,6 +165,25 @@ def order(t: Tournament) -> None:
             last_group[mat] = chosen.group_id
             history.append({c for c in (chosen.white_id, chosen.blue_id) if c})
             chosen.save(update_fields=["mat", "order"])
+
+
+def append_ready(group: Group) -> None:
+    """Kämpfe der Gruppe, die durch ein Ergebnis bereit geworden sind, hinten an ihre Matte hängen (höchste Nummer der
+    Matte + 1), ohne den übrigen Plan umzustellen. Nur mit Matte und nur Kämpfe ohne Reihenfolge."""
+    if group.mat is None:
+        return
+    fresh = list(group.matches.filter(status=MatchStatus.READY, order=None).order_by("round", "slot", "pk"))
+    if not fresh:
+        return
+    last = (
+        Match.objects.filter(group__tournament_id=group.tournament_id, mat=group.mat)
+        .exclude(order=None)
+        .aggregate(m=Max("order"))["m"]
+        or 0
+    )
+    for offset, m in enumerate(fresh, start=1):
+        m.mat, m.order = group.mat, last + offset
+        m.save(update_fields=["mat", "order"])
 
 
 def queue(t: Tournament, mat: int) -> list[Match]:

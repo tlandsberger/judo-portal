@@ -338,6 +338,15 @@ def has_results(group: Group) -> bool:
     )
 
 
+def drawn_competitor_ids(tournament: Tournament) -> set[int]:
+    """IDs aller Wettkämpfer, die schon ausgelost sind (Gruppe mit Kämpfen oder in einem Kampf)."""
+    matches = Match.objects.filter(group__tournament=tournament)
+    ids = set(tournament.competitors.filter(group__in=matches.values("group_id")).values_list("pk", flat=True))
+    for white, blue in matches.values_list("white_id", "blue_id"):
+        ids.update(i for i in (white, blue) if i)
+    return ids
+
+
 def group_matches(group: Group) -> list[Match]:
     """Kämpfe der Gruppe in Lesereihenfolge (für die Gruppenkarte), je mit ``label`` („Runde 1“, „Finale“ …);
     leere, entfallene Trostrunden-Kämpfe bleiben weg."""

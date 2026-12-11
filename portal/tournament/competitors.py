@@ -7,10 +7,11 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from . import services, source
-from .models import Competitor, CompetitorStatus, Tournament
+from . import results, services, source
+from .models import Competitor, CompetitorStatus, Match, Tournament
 
 EDITABLE = (
     "first_name",
@@ -106,7 +107,17 @@ def update(competitor: Competitor, data: dict[str, Any], by: Any) -> dict[str, l
     return changes
 
 
+def in_draw(competitor: Competitor) -> bool:
+    """Ist der Wettkämpfer schon ausgelost (seine Gruppe hat Kämpfe oder er steht in einem Kampf)?"""
+    if competitor.group_id is not None and Match.objects.filter(group_id=competitor.group_id).exists():
+        return True
+    return Match.objects.filter(Q(white=competitor) | Q(blue=competitor)).exists()
+
+
+@transaction.atomic
 def set_status(competitor: Competitor, status: str, by: Any) -> None:
+    """Status setzen; wer ausfällt („nicht erschienen“, „ausgeschieden“), verliert seine offenen Kämpfe mit
+    Fusen-gachi bzw. Kiken (``results.withdraw``). Zurück auf „dabei“ ändert keine Ergebnisse."""
     if status not in CompetitorStatus.values:
         raise ValueError(status)
     if competitor.status == status:
@@ -121,6 +132,8 @@ def set_status(competitor: Competitor, status: str, by: Any) -> None:
         f"{competitor}: {CompetitorStatus(status).label}",
         {"competitor": competitor.pk, "status": [old, status]},
     )
+    if status != CompetitorStatus.PRESENT:
+        results.withdraw(competitor, by)
 
 
 def weigh(competitor: Competitor, kg: Decimal, by: Any) -> None:
@@ -141,5 +154,6 @@ def weigh(competitor: Competitor, kg: Decimal, by: Any) -> None:
         f"{competitor} gewogen: {kg.normalize():f} kg",
         {"competitor": competitor.pk, "weighed_kg": [_text(old), str(kg)]},
     )
-    if competitor.status == CompetitorStatus.ABSENT:
+    # nach der Auslosung bleibt „nicht erschienen“: die Kämpfe sind schon an die Gegner gegangen
+    if competitor.status == CompetitorStatus.ABSENT and not in_draw(competitor):
         set_status(competitor, CompetitorStatus.PRESENT, by)

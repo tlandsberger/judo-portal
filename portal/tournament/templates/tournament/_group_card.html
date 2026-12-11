@@ -34,6 +34,7 @@
     </form>
     {% endif %}
     {% endif %}
+    {% if card.ranking %}{% include "tournament/_manual_ranking.html" with ranking=card.ranking group=card.group tournament=card.tournament back="groups" %}{% endif %}
     {% if card.matches %}
     <details class="text-sm"{% if card.locked %} open{% endif %}>
       <summary class="cursor-pointer">Kämpfe ({{ card.matches|length }})</summary>

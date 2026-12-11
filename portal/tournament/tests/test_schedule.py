@@ -170,3 +170,61 @@ def test_reorder_respects_decided_matches(tournament) -> None:
     schedule.order(tournament)
     assert done.order == 1
     assert schedule.queue(tournament, 1)[0] == other
+
+
+def test_history_sorted_by_decided_at(tournament) -> None:
+    """Die Pause zählt nach dem Zeitpunkt der Entscheidung, nicht nach der Reihenfolge im Plan."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    tournament.settings = {**tournament.settings, "min_rest": 1}
+    tournament.save()
+    g, people = pool_group(tournament, "H", 6, mat=1)
+    a, b, c, d, e, f = people
+    now = timezone.now()
+    Match.objects.create(
+        group=g, bracket="pool", white=a, blue=b, status=MatchStatus.DONE, mat=1, order=2, decided_at=now
+    )
+    Match.objects.create(
+        group=g,
+        bracket="pool",
+        round=2,
+        white=c,
+        blue=d,
+        status=MatchStatus.DONE,
+        mat=1,
+        order=1,
+        decided_at=now + timedelta(minutes=5),
+    )
+    Match.objects.create(group=g, bracket="pool", round=3, white=c, blue=e, status=MatchStatus.READY)
+    rested = Match.objects.create(group=g, bracket="pool", round=4, white=a, blue=f, status=MatchStatus.READY)
+    schedule.order(tournament)
+    # zuletzt entschieden ist c–d (obwohl Reihenfolge 1): a hat länger Pause als c
+    assert schedule.queue(tournament, 1)[0] == rested
+
+
+def test_history_ignores_fusen_and_kiken(tournament) -> None:
+    from django.utils import timezone
+
+    tournament.settings = {**tournament.settings, "min_rest": 1}
+    tournament.save()
+    g, people = pool_group(tournament, "F", 4, mat=1)
+    a, b, c, d = people
+    Match.objects.create(
+        group=g,
+        bracket="pool",
+        white=a,
+        blue=b,
+        status=MatchStatus.DONE,
+        result="fusen",
+        winner=a,
+        mat=1,
+        order=1,
+        decided_at=timezone.now(),
+    )
+    first = Match.objects.create(group=g, bracket="pool", round=2, white=a, blue=c, status=MatchStatus.READY)
+    Match.objects.create(group=g, bracket="pool", round=3, white=b, blue=d, status=MatchStatus.READY)
+    schedule.order(tournament)
+    # a hat nicht gekämpft: sein Kampf darf gleich als nächster kommen
+    assert schedule.queue(tournament, 1)[0] == first

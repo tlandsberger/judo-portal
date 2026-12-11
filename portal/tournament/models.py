@@ -108,6 +108,9 @@ class Group(models.Model):
     mat = models.PositiveSmallIntegerField("Matte", null=True, blank=True)
     order = models.PositiveSmallIntegerField("Reihenfolge", default=0)
     draw_seed = models.PositiveIntegerField("Seed der Auslosung", null=True, blank=True)
+    # Reihung von Hand für Gleichstände, die nichts auflöst (nach einem Stichkampf): Wettkämpfer-IDs in Platzfolge;
+    # gilt nur innerhalb gleichstehender Blöcke, eine klare Reihung bleibt.
+    manual_ranking = models.JSONField("Reihung von Hand", default=list, blank=True)
 
     class Meta:
         verbose_name = "Gruppe"
@@ -306,6 +309,7 @@ class Match(models.Model):
     white_points = models.PositiveSmallIntegerField("Punkte Weiß", default=0)
     blue_points = models.PositiveSmallIntegerField("Punkte Blau", default=0)
     note = models.CharField("Hinweis", max_length=60, blank=True)
+    decided_at = models.DateTimeField("Entschieden am", null=True, blank=True)
 
     class Meta:
         verbose_name = "Kampf"

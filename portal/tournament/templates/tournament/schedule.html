@@ -6,7 +6,7 @@
 {% block heading %}Kampfplan{% endblock %}
 {% block intro %}Jede Gruppe kämpft auf einer Matte. Die Reihenfolge lässt Wettkämpfern Zeit zum Ausruhen (Pause in den Einstellungen). Noch nicht feststehende Kämpfe stehen am Ende der Matte.{% endblock %}
 {% block primary %}<button type="submit" form="verteilen" class="btn btn-primary"><i class="bi bi-distribute-vertical" aria-hidden="true"></i> Matten verteilen</button>{% endblock %}
-{% block more %}<li><button type="submit" form="ordnen"><i class="bi bi-sort-numeric-down" aria-hidden="true"></i> Neu ordnen</button></li>{% endblock %}
+{% block more %}<li><a href="{% url 'tournament_results' tournament.pk %}"><i class="bi bi-trophy" aria-hidden="true"></i> Ergebnisse</a></li><li><button type="submit" form="ordnen"><i class="bi bi-sort-numeric-down" aria-hidden="true"></i> Neu ordnen</button></li>{% endblock %}
 {% block page %}
 <form id="verteilen" method="post" action="{% url 'tournament_schedule' tournament.pk %}" hidden>{% csrf_token %}<input type="hidden" name="action" value="assign"></form>
 <form id="ordnen" method="post" action="{% url 'tournament_schedule' tournament.pk %}" hidden>{% csrf_token %}<input type="hidden" name="action" value="order"></form>
@@ -28,7 +28,10 @@
             {% if m.friendly %}<span class="badge badge-ghost">Freundschaftskampf</span>{% endif %}
             {% if m.note %}<span class="badge badge-soft badge-error">{{ m.note }}</span>{% endif %}
           </div>
-          <p class="mt-1"><span class="text-base-content/70">Weiß</span> <strong>{{ m.white|default:"offen" }}</strong> · <span class="text-base-content/70">Blau</span> <strong>{{ m.blue|default:"offen" }}</strong></p>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <p><span class="text-base-content/70">Weiß</span> <strong>{{ m.white|default:"offen" }}</strong>{% if m.white.club %} <span class="text-base-content/70">({{ m.white.club }})</span>{% endif %} · <span class="text-base-content/70">Blau</span> <strong>{{ m.blue|default:"offen" }}</strong>{% if m.blue.club %} <span class="text-base-content/70">({{ m.blue.club }})</span>{% endif %}</p>
+            {% if m.status == "ready" %}<a class="btn btn-sm ml-auto" href="{% url 'tournament_result' tournament.pk m.pk %}" aria-label="Ergebnis eintragen: {{ m.white }} gegen {{ m.blue }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> Ergebnis</a>{% endif %}
+          </div>
         </li>
         {% empty %}<li class="text-sm text-base-content/70">Keine offenen Kämpfe.</li>{% endfor %}
       </ol>

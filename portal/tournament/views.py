@@ -16,13 +16,27 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from portal.accounts.models import Role
 from portal.accounts.permissions import role_required
 
-from . import classes, competitors, devices, grouping, schedule, services, source
-from .forms import AgeClassForm, CompetitorForm, SettingsForm, WeighForm
-from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, GroupSystem, Match, Tournament
+from . import classes, competitors, devices, grouping, results, schedule, services, source, systems
+from .forms import AgeClassForm, CompetitorForm, ResultForm, SettingsForm, WeighForm
+from .models import (
+    AgeClass,
+    Competitor,
+    CompetitorStatus,
+    Device,
+    DeviceTask,
+    Group,
+    GroupSystem,
+    Match,
+    MatchStatus,
+    Tournament,
+)
 
 _manage_events = role_required(*source.MANAGE_EVENTS)
+# Ergebnisse sehen Turnierleitung und Übungsleiter (Spec 5.9)
+_see_results = role_required(*source.MANAGE_EVENTS, Role.TRAINER)
 
 
 def manage(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
@@ -202,6 +216,18 @@ def tournament_competitor_status(request: HttpRequest, pk: int, competitor_id: i
     status = request.POST.get("status", "")
     if status not in CompetitorStatus.values:
         return HttpResponseBadRequest("Unbekannter Status")
+    leaving = status != CompetitorStatus.PRESENT and competitor.status != status
+    if leaving and competitors.in_draw(competitor) and request.POST.get("confirm") != "1":
+        return render(
+            request,
+            "tournament/competitor_status_confirm.html",
+            {
+                "tournament": tournament,
+                "competitor": competitor,
+                "status": status,
+                "label": CompetitorStatus(status).label,
+            },
+        )
     competitors.set_status(competitor, status, request.user)
     return redirect("tournament_competitors", pk=tournament.pk)
 
@@ -292,8 +318,14 @@ def tournament_pair_token(request: HttpRequest, token: str) -> HttpResponse:
 
 def _weigh_page(request: HttpRequest, tournament: Tournament, errors: dict[int, Any] | None = None) -> HttpResponse:
     errors = errors or {}
+    drawn = services.drawn_competitor_ids(tournament)
     rows = [
-        {"competitor": c, "error": errors.get(c.pk), "value": request.POST.get("kg", "") if c.pk in errors else ""}
+        {
+            "competitor": c,
+            "error": errors.get(c.pk),
+            "value": request.POST.get("kg", "") if c.pk in errors else "",
+            "drawn": c.pk in drawn,
+        }
         for c in tournament.competitors.exclude(status=CompetitorStatus.WITHDRAWN)
     ]
     return render(
@@ -313,9 +345,14 @@ def tournament_weigh(request: HttpRequest, pk: int) -> HttpResponse:
 def tournament_weigh_competitor(request: HttpRequest, pk: int, competitor_id: int) -> HttpResponse:
     tournament = get_object_or_404(Tournament, pk=pk)
     competitor = get_object_or_404(Competitor, pk=competitor_id, tournament=tournament)
+    drawn = competitors.in_draw(competitor)
     if "absent" in request.POST:
-        competitors.set_status(competitor, CompetitorStatus.ABSENT, _actor(request))
-        messages.success(request, f"{competitor}: nicht erschienen.")
+        # nach der Auslosung entscheidet „nicht erschienen“ alle offenen Kämpfe: nur über die Wettkämpferliste
+        if drawn:
+            messages.error(request, f"{competitor}: Nach der Auslosung nur durch die Turnierleitung.")
+        else:
+            competitors.set_status(competitor, CompetitorStatus.ABSENT, _actor(request))
+            messages.success(request, f"{competitor}: nicht erschienen.")
         return redirect("tournament_weigh", pk=tournament.pk)
     form = WeighForm(request.POST)
     if not form.is_valid():
@@ -324,6 +361,12 @@ def tournament_weigh_competitor(request: HttpRequest, pk: int, competitor_id: in
     messages.success(
         request, f"{competitor}: {form.cleaned_data['kg'].normalize():f} kg eingetragen.".replace(".", ",")
     )
+    if drawn and competitor.status == CompetitorStatus.ABSENT:
+        messages.info(
+            request,
+            f"{competitor} bleibt „nicht erschienen“, die Kämpfe sind schon ausgelost. Ändern kann das die "
+            "Turnierleitung.",
+        )
     return redirect("tournament_weigh", pk=tournament.pk)
 
 
@@ -369,9 +412,32 @@ def _card(group: Group | None, tournament: Tournament, targets: list[Group]) -> 
         "locked": group.has_matches,
         "matches": services.group_matches(group),
         "has_results": services.has_results(group),
+        "ranking": _ranking_blocks(group),
         "systems": GroupSystem.choices,
         "draw_modes": [("", "Turnier-Standard"), *services.DRAW_MODES],
     }
+
+
+def _ranking_blocks(group: Group) -> dict[str, Any] | None:
+    """Daten für „Reihung festlegen“: gleichstehende Blöcke fertiger Pools mit dem Platz aus der Reihung von Hand."""
+    if not group.has_matches:
+        return None
+    blocks = results.tied_blocks(group)
+    if not blocks:
+        return None
+    manual = list(group.manual_ranking or [])
+    rows = []
+    for start, block in blocks:
+        known = all(c.pk in manual for c in block)
+        ordered = sorted(block, key=lambda c: manual.index(c.pk)) if known else block
+        rows.append(
+            {
+                "places": list(range(start, start + len(block))),
+                "competitors": [{"competitor": c, "place": start + ordered.index(c)} for c in block],
+                "set": known,
+            }
+        )
+    return {"blocks": rows, "manual": bool(manual), "hint": results.MANUAL_HINT}
 
 
 def _cards(tournament: Tournament, group_ids: list[int | None] | None = None) -> list[dict[str, Any]]:
@@ -563,3 +629,105 @@ def tournament_schedule(request: HttpRequest, pk: int) -> HttpResponse:
             "unassigned": unassigned,
         },
     )
+
+
+# Ergebnisse
+
+RESULT_BACK = {"schedule": "tournament_schedule", "results": "tournament_results"}
+
+
+@manage
+def tournament_result(request: HttpRequest, pk: int, match_id: int) -> HttpResponse:
+    """Ergebnis eines Kampfs eintragen oder korrigieren (Turnierleitung; Geräte an der Matte folgen in Stufe 2)."""
+    tournament = get_object_or_404(Tournament, pk=pk)
+    match = get_object_or_404(
+        Match.objects.select_related("group", "white", "blue", "winner"), pk=match_id, group__tournament=tournament
+    )
+    back = request.POST.get("back") or request.GET.get("back") or "schedule"
+    back = back if back in RESULT_BACK else "schedule"
+    decided = match.status == MatchStatus.DONE and not match.is_bye
+    if match.status != MatchStatus.READY and not decided:
+        messages.error(request, "Für diesen Kampf lässt sich gerade kein Ergebnis eintragen.")
+        return redirect(RESULT_BACK[back], pk=tournament.pk)
+    initial = {}
+    if decided:
+        side = "white" if match.winner_id == match.white_id else "blue" if match.winner_id else ""
+        initial = {"winner": side, "result": match.result}
+    form = ResultForm(request.POST or None, match=match, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        try:
+            if decided:
+                results.correct(match, form.winner_competitor(), form.cleaned_data["result"], request.user)
+                messages.success(request, "Ergebnis korrigiert.")
+            else:
+                results.record(match, form.winner_competitor(), form.cleaned_data["result"], request.user)
+                messages.success(request, "Ergebnis gespeichert.")
+            return redirect(RESULT_BACK[back], pk=tournament.pk)
+        except ValueError as exc:
+            form.add_error(None, str(exc))
+    return render(
+        request,
+        "tournament/result_form.html",
+        {
+            "tournament": tournament,
+            "match": match,
+            "label": systems.stage_label(match),
+            "form": form,
+            "decided": decided,
+            "back": back,
+            "back_url": reverse(RESULT_BACK[back], args=[tournament.pk]),
+        },
+    )
+
+
+@_see_results
+def tournament_results(request: HttpRequest, pk: int) -> HttpResponse:
+    """Platzierungen je Gruppe; die Turnierleitung sieht dazu die Kämpfe mit Eintragen/Korrigieren."""
+    tournament = get_object_or_404(Tournament, pk=pk)
+    can_manage = request.user.has_role(*source.MANAGE_EVENTS)  # type: ignore[union-attr]
+    groups = []
+    for group in tournament.groups.all():
+        matches = services.group_matches(group)
+        if not any(not m.friendly for m in matches):
+            continue
+        placed = results.placements(group)
+        for m in matches:
+            m.outcome = results.RESULT_LABELS.get(m.result, "")  # type: ignore[attr-defined]
+        groups.append(
+            {
+                "group": group,
+                "placements": placed,
+                "playoff": results.playoff_needed(group, placed),
+                "finished": all(m.status in systems.CLOSED for m in matches if not m.friendly),
+                "matches": matches if can_manage else [],
+                "ranking": _ranking_blocks(group) if can_manage else None,
+            }
+        )
+    return render(
+        request,
+        "tournament/results.html",
+        {"tournament": tournament, "groups": groups, "can_manage": can_manage, "playoff": systems.PLAYOFF_NEEDED},
+    )
+
+
+@manage
+@require_POST
+def tournament_ranking(request: HttpRequest, pk: int, group_id: int) -> HttpResponse:
+    """Reihung von Hand für einen Gleichstand festlegen oder aufheben."""
+    tournament = get_object_or_404(Tournament, pk=pk)
+    group = get_object_or_404(Group, pk=group_id, tournament=tournament)
+    target = "tournament_groups" if request.POST.get("back") == "groups" else "tournament_results"
+    try:
+        if request.POST.get("action") == "clear":
+            results.clear_manual_ranking(group, request.user)
+            messages.success(request, f"Reihung von {group.name} aufgehoben.")
+        else:
+            ids = [int(i) for i in request.POST.getlist("competitor") if i.isdigit()]
+            places = {i: request.POST.get(f"place_{i}", "") for i in ids}
+            if not all(v.isdigit() for v in places.values()) or len(set(places.values())) != len(ids):
+                raise ValueError("Bitte gib jedem gleichstehenden Wettkämpfer einen eigenen Platz.")
+            results.set_manual_ranking(group, sorted(ids, key=lambda i: int(places[i])), request.user)
+            messages.success(request, f"Reihung von {group.name} festgelegt.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect(target, pk=tournament.pk)

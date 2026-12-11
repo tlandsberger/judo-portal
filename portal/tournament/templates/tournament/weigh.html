@@ -28,7 +28,7 @@
           <input type="text" inputmode="decimal" name="kg" id="kg-{{ c.pk }}" class="input w-32{% if row.error %} input-error{% endif %}" value="{{ row.value }}" autocomplete="off"{% if row.error %} aria-invalid="true" aria-describedby="kg-{{ c.pk }}-error"{% endif %}>
         </label>
         <button type="submit" class="btn btn-primary">Eintragen</button>
-        {% if c.status != "absent" %}<button type="submit" name="absent" value="1" class="btn">Nicht erschienen</button>{% endif %}
+        {% if c.status != "absent" and not row.drawn %}<button type="submit" name="absent" value="1" class="btn">Nicht erschienen</button>{% endif %}
       </form>
       {% if row.error %}<p class="mt-1 text-sm text-error" id="kg-{{ c.pk }}-error" role="alert">{{ row.error }}</p>{% endif %}
     </li>

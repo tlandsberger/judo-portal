@@ -26,6 +26,8 @@ der Ablauf aus Wissen, wie im Plan beschrieben. Festgehalten für das ADR (Task 
   letzten Trostrunden-Kämpfe).
 - Freilose sind Kämpfe mit einem Kämpfer, sofort entschieden („fusen“, 0 Punkte); der fehlende Verlierer kommt nicht in
   die Trostrunde, ein Trostrunden-Kampf ohne beide Kämpfer entfällt (``void``).
+- Punkte: ``results.record`` schreibt dem Sieger die Punkte seiner Wertung (Ippon, Hansoku-make, Fusen-gachi, Kiken 10,
+  Waza-ari 1, Entscheidung 0) und dem Verlierer 0; ``pool_ranking`` zählt nur die Punkte aus gewonnenen Kämpfen.
 """
 
 from __future__ import annotations
@@ -170,9 +172,13 @@ class Standing:
     tie: bool  # Gleichstand, den weder Punkte noch direkter Vergleich auflösen (Stichkampf nötig)
 
 
-def pool_ranking(members: Iterable[Competitor], matches: Iterable[Match]) -> list[Standing]:
+def pool_ranking(members: Iterable[Competitor], matches: Iterable[Match], manual: Sequence[int] = ()) -> list[Standing]:
     """Reihung im Pool: Siege, dann Punkte aus gewonnenen Kämpfen, bei zwei Gleichen der direkte Vergleich.
-    Bleiben drei oder mehr gleich, bekommen sie denselben Platz und ``tie``. Freundschaftskämpfe zählen nie."""
+    Bleiben drei oder mehr gleich, bekommen sie denselben Platz und ``tie`` – außer ``manual`` (Reihung von Hand nach
+    einem Stichkampf, ``Group.manual_ranking``) enthält alle des Blocks; dann gilt dessen Folge innerhalb des Blocks.
+    Freundschaftskämpfe zählen nie."""
+    members = list(members)
+    position = {pk: i for i, pk in enumerate(manual)}
     done = [m for m in matches if m.status == MatchStatus.DONE and not m.friendly]
     stats = {c.pk: [0, 0] for c in members}
     for m in done:
@@ -196,6 +202,10 @@ def pool_ranking(members: Iterable[Competitor], matches: Iterable[Match]) -> lis
                 standings.append(Standing(by_pk[first], *key, place, False))
                 standings.append(Standing(by_pk[second], *key, place + 1, False))
                 continue
+        if len(pks) > 1 and all(pk in position for pk in pks):
+            pks.sort(key=lambda pk: position[pk])
+            standings.extend(Standing(by_pk[pk], *key, place + i, False) for i, pk in enumerate(pks))
+            continue
         tie = len(pks) > 1
         standings.extend(Standing(by_pk[pk], *key, place, tie) for pk in pks)
     return standings
@@ -474,7 +484,7 @@ def _fill_semis(group: Group, bracket: str) -> None:
         return
     pool = list(group.matches.filter(bracket=bracket, friendly=False))
     members = {c for m in pool for c in (m.white, m.blue) if c is not None}
-    standings = pool_ranking(members, pool)
+    standings = pool_ranking(members, pool, group.manual_ranking or ())
     first = [s for s in standings if s.place == 1]
     second = [s for s in standings if s.place == 2]
     first_clear = len(first) == 1
@@ -501,7 +511,16 @@ def _fill_semis(group: Group, bracket: str) -> None:
         stuck = (finished[white_pool] and semi.white_id is None) or (finished[blue_pool] and semi.blue_id is None)
         semi.note = PLAYOFF_NEEDED if stuck else ""
         semi.status = MatchStatus.READY if semi.white_id and semi.blue_id else MatchStatus.PLANNED
-        semi.save(update_fields=["white", "blue", "note", "status"])
+        if semi.status == MatchStatus.PLANNED:
+            semi.order = None  # steht nicht mehr fest: aus der Reihenfolge der Matte nehmen
+        semi.save(update_fields=["white", "blue", "note", "status", "order"])
+
+
+def refill_semis(group: Group) -> None:
+    """Halbfinale des vorgepoolten K.-o. aus beiden fertigen Pools neu besetzen (nach einer Reihung von Hand)."""
+    for bracket in (MatchBracket.POOL_A, MatchBracket.POOL_B):
+        if group.matches.filter(bracket=bracket).exists():
+            _fill_semis(group, bracket)
 
 
 def _met_before(group: Group, a: int | None, b: int | None, exclude: Iterable[int]) -> bool:

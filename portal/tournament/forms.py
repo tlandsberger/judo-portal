@@ -7,7 +7,8 @@ from typing import Any
 from django import forms
 
 from . import classes, source
-from .models import AgeClass, Competitor
+from .models import AgeClass, Competitor, Match, MatchResult
+from .results import RESULT_LABELS
 from .services import DRAW_MODES, Settings
 
 LABELS = {
@@ -169,3 +170,40 @@ class WeighForm(forms.Form):
         if not value.is_finite() or not Decimal("1") <= value <= Decimal("300"):
             raise forms.ValidationError("Bitte ein Gewicht wie 34,8 eingeben.")
         return value.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def competitor_label(competitor: Competitor | None) -> str:
+    """Name mit Verein, wie er am Kampf steht."""
+    if competitor is None:
+        return "offen"
+    return f"{competitor} ({competitor.club})" if competitor.club else str(competitor)
+
+
+class ResultForm(forms.Form):
+    """Ergebnis eines Kampfs: Sieger (Weiß/Blau) und Wertung; Unentschieden nur im Freundschaftskampf."""
+
+    winner = forms.ChoiceField(label="Sieger", required=False, widget=forms.RadioSelect)
+    result = forms.ChoiceField(label="Wertung", widget=forms.RadioSelect)
+
+    def __init__(self, *args: Any, match: Match, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.match = match
+        self.fields["winner"].choices = [  # type: ignore[attr-defined]
+            ("white", f"Weiß: {competitor_label(match.white)}"),
+            ("blue", f"Blau: {competitor_label(match.blue)}"),
+        ]
+        self.fields["result"].choices = [  # type: ignore[attr-defined]
+            (value, label) for value, label in RESULT_LABELS.items() if value != MatchResult.DRAW or match.friendly
+        ]
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        if data.get("result") == MatchResult.DRAW:
+            data["winner"] = ""
+        elif data.get("result") and not data.get("winner"):
+            self.add_error("winner", "Bitte wähle den Sieger.")
+        return data
+
+    def winner_competitor(self) -> Competitor | None:
+        side = self.cleaned_data.get("winner")
+        return self.match.white if side == "white" else self.match.blue if side == "blue" else None
