@@ -1,0 +1,61 @@
+<section class="card bg-base-100 shadow-sm" id="group-{{ card.group.pk|default:'none' }}" aria-labelledby="group-{{ card.group.pk|default:'none' }}-title">
+  <div class="card-body gap-3">
+    {% if card.group %}
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 class="card-title text-lg" id="group-{{ card.group.pk }}-title">{{ card.group.name }}</h2>
+        <p class="text-sm text-base-content/70">{{ card.gender_label }}{% if card.years %} · Jahrgang {{ card.years }}{% endif %}{% if card.weight_span %} · {{ card.weight_span }}{% endif %}{% if card.grades %} · {{ card.grades }}{% endif %}</p>
+      </div>
+      <form method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}">{% csrf_token %}
+        <input type="hidden" name="action" value="{% if card.group.fixed %}unfix{% else %}fix{% endif %}">
+        <button type="submit" class="btn btn-sm {% if card.group.fixed %}btn-neutral{% else %}btn-ghost{% endif %}" aria-pressed="{% if card.group.fixed %}true{% else %}false{% endif %}"><i class="bi bi-pin-angle{% if card.group.fixed %}-fill{% endif %}" aria-hidden="true"></i> festhalten</button>
+      </form>
+    </div>
+    <div class="flex flex-wrap gap-1">
+      {% if card.locked %}<span class="badge badge-ghost">Kämpfe ausgelost</span>{% endif %}
+      {% for flag in card.cost.flags %}<span class="badge badge-soft badge-error">{{ flag }}</span>{% endfor %}
+    </div>
+    {% if card.single %}<p class="text-sm text-base-content/70">Freundschaftskämpfe vorschlagen</p>{% endif %}
+    {% else %}
+    <h2 class="card-title text-lg" id="group-none-title">Ohne Gruppe</h2>
+    {% endif %}
+    <ul class="group-members flex min-h-12 flex-col gap-2" data-group="{{ card.group.pk|default:'none' }}" aria-label="Wettkämpfer {% if card.group %}von {{ card.group.name }}{% else %}ohne Gruppe{% endif %}">
+      {% for c in card.members %}
+      <li class="rounded-box border border-base-300 bg-base-100 p-2 text-sm" data-competitor="{{ c.pk }}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2">
+            {% if card.group %}<input type="checkbox" class="checkbox checkbox-sm" name="competitor" value="{{ c.pk }}" form="split-{{ card.group.pk }}" aria-label="{{ c }} abteilen">{% endif %}
+            <span><strong>{{ c }}</strong> <span class="text-base-content/70">{{ c.birth_year|default:"–" }} · {% if c.weight %}{{ c.weight|floatformat:"-1" }} kg{% else %}Gewicht fehlt{% endif %}</span></span>
+          </span>
+        </div>
+        {% if c.weight_changed_after_grouping %}<p class="mt-1"><span class="badge badge-soft badge-error">Gewicht nach Einteilung geändert</span></p>{% endif %}
+        <form method="post" action="{% url 'tournament_move' card.tournament.pk %}" class="mt-2 flex items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="competitor" value="{{ c.pk }}">
+          <select name="group" class="select select-sm" aria-label="{{ c }} in Gruppe …">
+            <option value="" disabled selected>In Gruppe …</option>
+            {% if card.group %}<option value="none">Ohne Gruppe</option>{% endif %}
+            {% for t in card.targets %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm">Verschieben</button>
+        </form>
+      </li>
+      {% empty %}<li class="text-sm text-base-content/70" data-empty>Leer</li>{% endfor %}
+    </ul>
+    {% if card.group and not card.locked %}
+    <details class="text-sm">
+      <summary class="cursor-pointer">Teilen oder zusammenlegen</summary>
+      <div class="mt-2 flex flex-col gap-2">
+        <form id="split-{{ card.group.pk }}" method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}" class="flex items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="action" value="split">
+          <button type="submit" class="btn btn-sm">Ausgewählte abteilen</button>
+        </form>
+        <form method="post" action="{% url 'tournament_group_action' card.tournament.pk card.group.pk %}" class="flex items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="action" value="merge">
+          <select name="other" class="select select-sm" aria-label="Zusammenlegen mit …">{% for t in card.targets %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select>
+          <button type="submit" class="btn btn-sm">Zusammenlegen</button>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</section>

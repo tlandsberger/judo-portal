@@ -17,9 +17,9 @@ from django.views.decorators.http import require_POST
 
 from portal.accounts.permissions import role_required
 
-from . import classes, competitors, devices, services, source
+from . import classes, competitors, devices, grouping, services, source
 from .forms import AgeClassForm, CompetitorForm, SettingsForm, WeighForm
-from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Tournament
+from .models import AgeClass, Competitor, CompetitorStatus, Device, DeviceTask, Group, Tournament
 
 _manage_events = role_required(*source.MANAGE_EVENTS)
 
@@ -324,3 +324,126 @@ def tournament_weigh_competitor(request: HttpRequest, pk: int, competitor_id: in
         request, f"{competitor}: {form.cleaned_data['kg'].normalize():f} kg eingetragen.".replace(".", ",")
     )
     return redirect("tournament_weigh", pk=tournament.pk)
+
+
+# Gruppen
+
+
+def _span(values: list[int], joiner: str = "\u2013") -> str:
+    return (
+        "" if not values else str(min(values)) if min(values) == max(values) else f"{min(values)}{joiner}{max(values)}"
+    )
+
+
+def _kg(value: Any) -> str:
+    return f"{value:.1f}".replace(".", ",")
+
+
+def _card(group: Group | None, tournament: Tournament, targets: list[Group]) -> dict[str, Any]:
+    """Daten einer Gruppenkarte; ``group=None`` ist das Feld „Ohne Gruppe“."""
+    if group is None:
+        members = list(tournament.competitors.filter(group__isnull=True, status=CompetitorStatus.PRESENT))
+        return {"group": None, "members": members, "targets": targets, "tournament": tournament}
+    members = list(group.members.all())
+    cost = services.group_cost(group)
+    kgs = [c.weight for c in members if c.weight is not None]
+    ranks = sorted({grouping.grade_rank(c.grade) for c in members if grouping.grade_rank(c.grade) >= 0})
+    labels = [services.GRADE_LABELS[grouping.GRADES[r]] for r in (ranks[:1] + ranks[-1:])]
+    weight_span = ""
+    if kgs:
+        weight_span = f"{_kg(min(kgs))}\u2013{_kg(max(kgs))} kg" if min(kgs) != max(kgs) else f"{_kg(min(kgs))} kg"
+        if cost.weight_pct is not None:
+            weight_span += f" ({int(cost.weight_pct)} %)"
+    return {
+        "group": group,
+        "members": members,
+        "targets": [g for g in targets if g.pk != group.pk],
+        "tournament": tournament,
+        "cost": cost,
+        "years": _span([c.birth_year for c in members if c.birth_year is not None]),
+        "weight_span": weight_span,
+        "grades": "\u2013".join(dict.fromkeys(labels)),
+        "gender_label": services.GENDER_NAMES.get(group.gender, "offen"),
+        "single": len(members) == 1,
+        "locked": group.has_matches,
+    }
+
+
+def _cards(tournament: Tournament, group_ids: list[int | None] | None = None) -> list[dict[str, Any]]:
+    targets = list(tournament.groups.all())
+    if group_ids is None:
+        wanted: list[Group | None] = [*targets, None]
+    else:
+        by_pk = {g.pk: g for g in targets}
+        wanted = [by_pk[i] if i is not None else None for i in dict.fromkeys(group_ids) if i is None or i in by_pk]
+    return [_card(g, tournament, targets) for g in wanted]
+
+
+def _wants_cards(request: HttpRequest) -> bool:
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+@manage
+def tournament_groups(request: HttpRequest, pk: int) -> HttpResponse:
+    tournament = get_object_or_404(Tournament, pk=pk)
+    if request.method == "POST":
+        created = services.apply_proposal(tournament, request.user)
+        messages.success(request, f"Vorschlag übernommen: {created} neue Gruppen.")
+        return redirect("tournament_groups", pk=tournament.pk)
+    cards = _cards(tournament)
+    return render(
+        request,
+        "tournament/groups.html",
+        {"tournament": tournament, "cards": cards[:-1], "unassigned": cards[-1]},
+    )
+
+
+@manage
+@require_POST
+def tournament_move(request: HttpRequest, pk: int) -> HttpResponse:
+    tournament = get_object_or_404(Tournament, pk=pk)
+    competitor = get_object_or_404(Competitor, pk=request.POST.get("competitor") or 0, tournament=tournament)
+    raw = request.POST.get("group", "")
+    if not raw:
+        return HttpResponseBadRequest("Gruppe fehlt")
+    target = None if raw == "none" else get_object_or_404(Group, pk=raw, tournament=tournament)
+    old = competitor.group_id
+    status = 200
+    try:
+        services.move(competitor, target, request.user)
+    except services.GroupLocked as exc:
+        messages.error(request, str(exc))
+        status = 409
+    if _wants_cards(request):
+        if status != 200:
+            return HttpResponse(status=status)  # die Meldung zeigt die Seite nach dem Neuladen
+        return render(
+            request,
+            "tournament/_group_cards.html",
+            {"cards": _cards(tournament, [old, target.pk if target else None])},
+        )
+    return redirect("tournament_groups", pk=tournament.pk)
+
+
+@manage
+@require_POST
+def tournament_group_action(request: HttpRequest, pk: int, group_id: int) -> HttpResponse:
+    tournament = get_object_or_404(Tournament, pk=pk)
+    group = get_object_or_404(Group, pk=group_id, tournament=tournament)
+    action = request.POST.get("action")
+    try:
+        if action in ("fix", "unfix"):
+            services.set_fixed(group, action == "fix", request.user)
+        elif action == "split":
+            ids = [int(i) for i in request.POST.getlist("competitor") if i.isdigit()]
+            new = services.split(group, ids, request.user)
+            messages.success(request, f"{new.name} angelegt.")
+        elif action == "merge":
+            other = get_object_or_404(Group, pk=request.POST.get("other") or 0, tournament=tournament)
+            services.merge(group, other, request.user)
+            messages.success(request, f"{other.name} in {group.name} zusammengelegt.")
+        else:
+            return HttpResponseBadRequest("Unbekannte Aktion")
+    except (services.GroupLocked, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("tournament_groups", pk=tournament.pk)

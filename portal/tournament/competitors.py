@@ -79,6 +79,7 @@ def add_late(tournament: Tournament, data: dict[str, Any], by: Any) -> Competito
 def update(competitor: Competitor, data: dict[str, Any], by: Any) -> dict[str, list[Any]]:
     """Angaben korrigieren; protokolliert alt -> neu und gibt die Änderungen zurück."""
     changes: dict[str, list[Any]] = {}
+    before = competitor.weight
     for name in EDITABLE:
         if name not in data:
             continue
@@ -92,6 +93,8 @@ def update(competitor: Competitor, data: dict[str, Any], by: Any) -> dict[str, l
         return changes
     if "weighed_kg" in changes and competitor.weighed_kg is not None:
         competitor.weighed_at = timezone.now()
+    if competitor.group_id is not None and competitor.weight != before:
+        competitor.weight_changed_after_grouping = True
     competitor.save()
     services.log(
         competitor.tournament,
@@ -123,9 +126,14 @@ def set_status(competitor: Competitor, status: str, by: Any) -> None:
 def weigh(competitor: Competitor, kg: Decimal, by: Any) -> None:
     """Gewicht beim Wiegen eintragen; wer gewogen wird, ist da."""
     old = competitor.weighed_kg
+    before = competitor.weight
     competitor.weighed_kg = kg
     competitor.weighed_at = timezone.now()
-    competitor.save(update_fields=["weighed_kg", "weighed_at"])
+    fields = ["weighed_kg", "weighed_at"]
+    if competitor.group_id is not None and kg != before:
+        competitor.weight_changed_after_grouping = True
+        fields.append("weight_changed_after_grouping")
+    competitor.save(update_fields=fields)
     services.log(
         competitor.tournament,
         by,

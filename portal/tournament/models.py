@@ -86,6 +86,46 @@ class CompetitorStatus(models.TextChoices):
 GENDER_LABELS = {"m": "männlich", "w": "weiblich", "d": "divers"}
 
 
+class GroupSystem(models.TextChoices):
+    AUTO = "", "automatisch"
+    POOL = "pool", "Pool"
+    PREPOOL = "prepool", "Vorgepooltes K.-o."
+    DOUBLE_KO = "double_ko", "Doppel-K.-o."
+
+
+class Group(models.Model):
+    """Gruppe eines Turniers: Wettkämpfer, die gegeneinander kämpfen."""
+
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="groups")
+    number = models.PositiveSmallIntegerField("Nummer", default=1)
+    name = models.CharField("Name", max_length=120)
+    age_class = models.ForeignKey(AgeClass, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    gender = models.CharField("Geschlecht", max_length=1, blank=True)
+    weight_class = models.ForeignKey(WeightClass, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    fixed = models.BooleanField("Festgehalten", default=False)
+    system = models.CharField("Kampfsystem", max_length=10, choices=GroupSystem.choices, blank=True, default="")
+    draw_mode = models.CharField("Auslosung", max_length=10, blank=True, default="")
+    mat = models.PositiveSmallIntegerField("Matte", null=True, blank=True)
+    order = models.PositiveSmallIntegerField("Reihenfolge", default=0)
+
+    class Meta:
+        verbose_name = "Gruppe"
+        verbose_name_plural = "Gruppen"
+        ordering = ["number", "pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def _has_matches(self) -> bool:
+        """Haken für die Kampfplanung: Gibt es für die Gruppe schon ausgeloste Kämpfe?"""
+        matches = getattr(self, "matches", None)
+        return matches is not None and matches.exists()
+
+    @property
+    def has_matches(self) -> bool:
+        return self._has_matches()
+
+
 class Competitor(models.Model):
     tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="competitors")
     member_id = models.PositiveIntegerField("Mitglied", null=True, blank=True)
@@ -103,6 +143,8 @@ class Competitor(models.Model):
         "Status", max_length=10, choices=CompetitorStatus.choices, default=CompetitorStatus.PRESENT
     )
     late = models.BooleanField("Nachmeldung", default=False)
+    group = models.ForeignKey(Group, on_delete=models.SET_NULL, null=True, blank=True, related_name="members")
+    weight_changed_after_grouping = models.BooleanField("Gewicht nach Einteilung geändert", default=False)
 
     class Meta:
         verbose_name = "Wettkämpfer"

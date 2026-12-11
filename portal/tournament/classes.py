@@ -126,11 +126,8 @@ DJB_TEMPLATE: list[dict[str, Any]] = [
 
 
 def is_locked(tournament: Tournament) -> bool:
-    """Gruppen mit Kämpfen gibt es erst ab dem Vorschlag der Gruppen (spätere Aufgabe); bis dahin nie gesperrt."""
-    groups = getattr(tournament, "groups", None)
-    if groups is None:
-        return False
-    return groups.filter(fights__isnull=False).exists()
+    """Gesperrt, sobald eine Gruppe ausgeloste Kämpfe hat."""
+    return any(group.has_matches for group in tournament.groups.all())
 
 
 def set_weights(age_class: AgeClass, gender: str, limits: list[Decimal | None]) -> None:

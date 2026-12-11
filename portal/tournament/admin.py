@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from portal.core.admin import PortalAdmin
 
-from .models import AgeClass, Competitor, Device, Tournament, TournamentLog, WeightClass
+from .models import AgeClass, Competitor, Device, Group, Tournament, TournamentLog, WeightClass
 
 
 @admin.register(Tournament)
@@ -40,3 +40,9 @@ class DeviceAdmin(PortalAdmin):
     secret_fields = ("token", "code", "access")
     list_display = ("label", "tournament", "task", "paired_at", "valid_until", "revoked_at")
     list_filter = ("tournament", "task")
+
+
+@admin.register(Group)
+class GroupAdmin(PortalAdmin):
+    list_display = ("name", "tournament", "number", "fixed", "system")
+    list_filter = ("tournament",)

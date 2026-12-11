@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Max
 
-from . import source
-from .models import Tournament, TournamentLog
+from . import classes, grouping, source
+from .models import (
+    AgeClass,
+    Competitor,
+    CompetitorStatus,
+    Group,
+    Tournament,
+    TournamentKind,
+    TournamentLog,
+    WeightClass,
+)
 
 DRAW_MODES = (("random", "zufällig"), ("clubs", "Vereine trennen"))
 
@@ -80,3 +91,219 @@ def create_for_occurrence(occurrence_id: int, by: Any) -> Tournament:
             save_settings(tournament, Settings())
             log(tournament, by, "created", "Turnier angelegt")
     return tournament
+
+
+# Gruppen bilden
+
+
+class GroupLocked(ValueError):
+    """Die Gruppe hat schon ausgeloste Kämpfe und bleibt, wie sie ist."""
+
+    def __init__(self) -> None:
+        super().__init__("Gruppe hat schon Kämpfe – erst Auslosung zurücknehmen")
+
+
+GENDER_NAMES = {"m": "Jungen", "w": "Mädchen"}
+GRADE_LABELS = {f"kyu{n}": f"{n}. Kyu" for n in range(1, 10)} | {f"dan{n}": f"{n}. Dan" for n in range(1, 10)}
+
+
+def candidates(members: Iterable[Competitor]) -> list[grouping.Candidate]:
+    """Wettkämpfer als Eingabe für die Kostenfunktion und den Vorschlag (gewogen vor gemeldet)."""
+    return [
+        grouping.Candidate(
+            id=c.pk,
+            gender=c.gender,
+            birth_year=c.birth_year,
+            kg=c.weight,
+            grade_rank=grouping.grade_rank(c.grade),
+            club=c.club,
+        )
+        for c in members
+    ]
+
+
+def group_cost(group: Group) -> grouping.GroupCost:
+    return grouping.cost(candidates(group.members.all()), settings_of(group.tournament))
+
+
+def _weight_label(weight_class: WeightClass | None) -> str:
+    if weight_class is None:
+        return "ohne Gewicht"
+    if weight_class.upper_kg is None:
+        return f"+{_previous_limit(weight_class)} kg"
+    return f"\u2212{weight_class.upper_kg.normalize():f} kg"
+
+
+def _previous_limit(weight_class: WeightClass) -> str:
+    """Die „+“-Klasse heißt nach der größten Obergrenze desselben Geschlechts (z. B. „+66 kg“)."""
+    limits = [
+        w.upper_kg
+        for w in weight_class.age_class.weight_classes.all()
+        if w.gender == weight_class.gender and w.upper_kg is not None
+    ]
+    return f"{max(limits).normalize():f}" if limits else ""
+
+
+def _official_name(age_class: AgeClass, gender: str, weight_class: WeightClass | None) -> str:
+    return f"{GENDER_NAMES.get(gender, 'Offen')} {age_class.name} {_weight_label(weight_class)}"
+
+
+def _renumber(tournament: Tournament) -> None:
+    for number, group in enumerate(tournament.groups.order_by("number", "pk"), start=1):
+        name = f"Gruppe {number}" if group.age_class_id is None else group.name
+        if (group.number, group.name, group.order) != (number, name, number):
+            group.number, group.name, group.order = number, name, number
+            group.save(update_fields=["number", "name", "order"])
+
+
+def _common_gender(members: Iterable[Competitor]) -> str:
+    genders = {c.gender for c in members if c.gender in ("m", "w")}
+    return genders.pop() if len(genders) == 1 else ""
+
+
+@transaction.atomic
+def apply_proposal(tournament: Tournament, by: Any) -> int:
+    """Gruppen neu vorschlagen und übernehmen; gibt die Zahl neuer Gruppen zurück.
+
+    Festgehaltene Gruppen und Gruppen mit ausgelosten Kämpfen bleiben mit ihrer Besetzung unverändert, alle anderen
+    werden ersetzt. Berücksichtigt werden nur Wettkämpfer, die da sind (nicht „nicht erschienen“/„ausgeschieden“).
+    """
+    for group in tournament.groups.all():
+        if not (group.fixed or group.has_matches):
+            group.delete()  # Mitglieder fallen auf „ohne Gruppe“ zurück
+    tournament.competitors.filter(group__isnull=True).update(weight_changed_after_grouping=False)
+    pool = list(tournament.competitors.filter(status=CompetitorStatus.PRESENT, group__isnull=True))
+    by_id = {c.pk: c for c in pool}
+
+    cached = Tournament.objects.prefetch_related("age_classes__weight_classes").get(pk=tournament.pk)
+    official_ids: list[int] = []
+    for c in pool:
+        if c.birth_year is None:
+            continue
+        age_class = classes.age_class_for(cached, tournament.day.year - c.birth_year)
+        if age_class is not None and age_class.mode == TournamentKind.OFFICIAL:
+            official_ids.append(c.pk)
+
+    created = 0
+    start = tournament.groups.aggregate(m=Max("number"))["m"] or 0
+    age_classes = {a.pk: a for a in cached.age_classes.all()}
+    weight_classes = {w.pk: w for a in cached.age_classes.all() for w in a.weight_classes.all()}
+    official_groups = grouping.official(candidates(by_id[i] for i in official_ids), cached)
+    for (age_pk, gender, weight_pk), ids in sorted(
+        official_groups.items(),
+        key=lambda item: (
+            age_classes[item[0][0]].order if item[0][0] else 0,
+            item[0][1],
+            weight_classes[item[0][2]].order if item[0][2] else 999,
+        ),
+    ):
+        age_class = age_classes[age_pk] if age_pk else None
+        weight_class = weight_classes[weight_pk] if weight_pk else None
+        if age_class is None:
+            continue  # ``official`` bekommt nur Wettkämpfer mit offizieller Altersklasse
+        group = Group.objects.create(
+            tournament=tournament,
+            number=start + created + 1,
+            name=_official_name(age_class, gender, weight_class),
+            age_class=age_class,
+            gender=gender if gender in ("m", "w") else "",
+            weight_class=weight_class,
+        )
+        Competitor.objects.filter(pk__in=ids).update(group=group)
+        created += 1
+
+    rest = [by_id[i] for i in by_id if i not in set(official_ids)]
+    for ids in grouping.propose(candidates(rest), settings_of(tournament)):
+        members = [by_id[i] for i in ids]
+        group = Group.objects.create(
+            tournament=tournament,
+            number=start + created + 1,
+            name="Gruppe",
+            gender=_common_gender(members),
+        )
+        Competitor.objects.filter(pk__in=ids).update(group=group)
+        created += 1
+
+    _renumber(tournament)
+    log(tournament, by, "groups_proposed", f"Gruppenvorschlag übernommen: {created} neue Gruppen", {"groups": created})
+    return created
+
+
+def move(competitor: Competitor, group: Group | None, by: Any) -> None:
+    """Wettkämpfer in eine Gruppe (oder aus allen) verschieben; von Hand ist alles erlaubt, nur nicht in/aus Gruppen
+    mit Kämpfen."""
+    old = competitor.group
+    if (old.pk if old else None) == (group.pk if group else None):
+        return
+    if (old is not None and old.has_matches) or (group is not None and group.has_matches):
+        raise GroupLocked
+    competitor.group = group
+    competitor.weight_changed_after_grouping = False
+    competitor.save(update_fields=["group", "weight_changed_after_grouping"])
+    log(
+        competitor.tournament,
+        by,
+        "competitor_moved",
+        f"{competitor} \u2192 {group.name if group else 'Ohne Gruppe'}",
+        {"competitor": competitor.pk, "group": [old.pk if old else None, group.pk if group else None]},
+    )
+
+
+@transaction.atomic
+def split(group: Group, ids: Iterable[int], by: Any) -> Group:
+    """Die genannten Mitglieder in eine neue Gruppe (gleiche Klasse) abtrennen."""
+    if group.has_matches:
+        raise GroupLocked
+    chosen = list(group.members.filter(pk__in=list(ids)))
+    if not chosen or len(chosen) == group.members.count():
+        raise ValueError("Wähle mindestens einen, aber nicht alle Wettkämpfer der Gruppe aus.")
+    tournament = group.tournament
+    number = (tournament.groups.aggregate(m=Max("number"))["m"] or 0) + 1
+    new = Group.objects.create(
+        tournament=tournament,
+        number=number,
+        order=number,
+        name=f"{group.name} (2)" if group.age_class_id else f"Gruppe {number}",
+        age_class=group.age_class,
+        gender=_common_gender(chosen) if group.age_class_id is None else group.gender,
+        weight_class=group.weight_class,
+    )
+    Competitor.objects.filter(pk__in=[c.pk for c in chosen]).update(group=new, weight_changed_after_grouping=False)
+    if group.age_class_id is None:
+        group.gender = _common_gender(group.members.all())
+        group.save(update_fields=["gender"])
+    log(
+        tournament,
+        by,
+        "group_split",
+        f"{group.name} geteilt: {len(chosen)} Wettkämpfer in {new.name}",
+        {"group": group.pk, "new": new.pk, "competitors": [c.pk for c in chosen]},
+    )
+    return new
+
+
+@transaction.atomic
+def merge(a: Group, b: Group, by: Any) -> Group:
+    """Gruppe ``b`` in ``a`` aufgehen lassen."""
+    if a.pk == b.pk:
+        raise ValueError("Eine Gruppe lässt sich nicht mit sich selbst zusammenlegen.")
+    if a.has_matches or b.has_matches:
+        raise GroupLocked
+    moved = list(b.members.values_list("pk", flat=True))
+    Competitor.objects.filter(pk__in=moved).update(group=a, weight_changed_after_grouping=False)
+    if a.gender != b.gender:
+        a.gender = _common_gender(a.members.all()) if a.age_class_id is None else a.gender
+    a.save(update_fields=["gender"])
+    name = b.name
+    b.delete()
+    _renumber(a.tournament)
+    log(a.tournament, by, "group_merged", f"{name} in {a.name} zusammengelegt", {"group": a.pk, "competitors": moved})
+    return a
+
+
+def set_fixed(group: Group, fixed: bool, by: Any) -> None:
+    if group.fixed == fixed:
+        return
+    group.fixed = fixed
+    group.save(update_fields=["fixed"])
+    log(group.tournament, by, "group_fixed", f"{group.name}: {'festgehalten' if fixed else 'nicht mehr festgehalten'}")
