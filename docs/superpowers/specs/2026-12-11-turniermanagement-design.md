@@ -176,8 +176,12 @@ Nach Gruppengröße, Schwellen einstellbar, je Gruppe von Hand umstellbar:
   Trostrunde der unteren und umgekehrt, wie im DJB-System üblich; wo das nicht reicht, Tausch gleichwertiger
   Positionen). Lässt sich eine Wiederholung nicht vermeiden, zeigt der Kampfplan sie an. Gleiches im vorgepoolten
   K.-o.: Halbfinale über Kreuz, damit Pool-Gegner frühestens im Finale wieder aufeinandertreffen.
-- **Auslosung** (Vorschlag): Kämpfer desselben Vereins werden in der ersten Runde und möglichst in verschiedenen
-  Hälften getrennt; Auslosung reproduzierbar und von Hand änderbar, solange die Gruppe noch nicht gekämpft hat.
+- **Auslosung mit zwei Modi** je Turnier, für einzelne Gruppen umstellbar (Maintainer):
+  - **Zufällig:** völlig zufällige Setzung.
+  - **Vereine trennen:** Kämpfer desselben Vereins treffen möglichst spät aufeinander (erste Runde getrennt, möglichst
+    verschiedene Hälften; im Pool ohne Wirkung auf die Paarungen, nur auf die Reihenfolge, Vorschlag).
+  - In beiden Modi: neu auslosen und von Hand ändern, solange die Gruppe noch nicht gekämpft hat; die Auslosung wird
+    gespeichert und ist nachvollziehbar (Vorschlag).
 - Gruppe mit 2 Kämpfern: Pool mit einem oder mehreren Kämpfen (best of 3, einstellbar, Vorschlag).
 
 ### 5.6 Freundschaftskämpfe
