@@ -24,7 +24,7 @@ LABELS = {
     "prepool_max": "K.-o. mit Vorrunde bis",
     "draw_mode": "Auslosung",
     "min_rest": "Mindestpause in Kämpfen",
-    "pair_bouts": "Kämpfe beim Freundschaftskampf",
+    "pair_bouts": "Kämpfe in Zweiergruppen",
 }
 HELP = {
     "group_size": "Wie viele Wettkämpfer eine Gruppe im Vorschlag möglichst hat.",

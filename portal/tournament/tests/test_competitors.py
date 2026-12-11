@@ -247,3 +247,22 @@ def test_sync_twice_and_unique_constraint(head) -> None:
     competitors.add_late(t, {"first_name": "A", "last_name": "B"}, head)
     competitors.add_late(t, {"first_name": "A", "last_name": "B"}, head)
     assert t.competitors.count() == 3
+
+
+def test_back_to_present_after_draw_is_blocked(head) -> None:
+    from portal.tournament import systems
+    from portal.tournament.models import Group
+
+    _occ, t = _tournament(head)
+    group = Group.objects.create(tournament=t, name="Gruppe 1")
+    people = [
+        Competitor.objects.create(tournament=t, first_name=f"K{i}", last_name="M.", group=group) for i in range(3)
+    ]
+    competitors.set_status(people[0], CompetitorStatus.ABSENT, head)
+    competitors.set_status(people[0], CompetitorStatus.PRESENT, head)  # vor der Auslosung geht es
+    systems.build(group, people)
+    competitors.set_status(people[0], CompetitorStatus.WITHDRAWN, head)
+    with pytest.raises(ValueError, match="Ausfall nach der Auslosung"):
+        competitors.set_status(people[0], CompetitorStatus.PRESENT, head)
+    people[0].refresh_from_db()
+    assert people[0].status == CompetitorStatus.WITHDRAWN

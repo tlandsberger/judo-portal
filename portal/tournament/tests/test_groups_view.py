@@ -215,3 +215,16 @@ def test_groups_page_only_for_event_managers(client, trainer, tournament) -> Non
     client.force_login(trainer)
     assert client.get(url).status_code == 403
     assert client.post(url).status_code == 403
+
+
+def test_merge_message_uses_renamed_group(client, tournament, head) -> None:
+    groups = [Group.objects.create(tournament=tournament, number=n, order=n, name=f"Gruppe {n}") for n in (1, 2, 3)]
+    for g in groups:
+        make(tournament, f"K{g.number}", 2015, "30", group=g)
+    client.force_login(head)
+    response = client.post(
+        reverse("tournament_group_action", args=[tournament.pk, groups[2].pk]),
+        {"action": "merge", "other": groups[0].pk},
+        follow=True,
+    )
+    assert "Gruppe 1 in Gruppe 2 zusammengelegt." in response.content.decode()

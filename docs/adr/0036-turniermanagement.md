@@ -29,7 +29,7 @@ Zuschauer-Ansicht und die Datenschutz-Regeln für Ergebnisse folgen in späteren
   ohne Umbau möglich.
 - **Ein Turnier gehört zu genau einem Termin** (ein Turniertag). Angelegt wird es am Termin über „Weitere
   Aktionen“. Recht dafür haben Abteilungsleitung und Administrator (`MANAGE_EVENTS`); die Ergebnisseite sehen
-  zusätzlich Übungsleiter. Mitglieder und Eltern sehen ihren Platz auf der Seite des Mitglieds.
+  zusätzlich die Übungsleiter (Teilnahme mit Team-Rolle) dieses Termins, andere Übungsleiter nicht. Mitglieder und Eltern sehen ihren Platz auf der Seite des Mitglieds.
 - Altersklassen (Kampfzeit, Golden Score, Haltezeiten, Hinweise) und Gewichtsklassen sind Daten je Turnier. Die Art
   („Offizielle Klassen“ oder „Gruppen bilden“) gilt je Altersklasse. Änderungen an Einteilung und Ergebnissen stehen
   im Turnierprotokoll.
@@ -120,7 +120,8 @@ Zuschauer-Ansicht und die Datenschutz-Regeln für Ergebnisse folgen in späteren
   möglich.
 - Das Mitglied zeigt seine Plätze über `tournament.services.placements_for_member` auf der Seite des Mitglieds
   (Abschnitt „Turniere“). Der Excel-Export der Ergebnisse enthält personenbezogene Daten; er ist Turnierleitung und
-  Übungsleitern vorbehalten.
+  den Übungsleitern des Termins vorbehalten und wird auch im Protokoll des Portals (Bereich Veranstaltungen)
+  festgehalten. Das Mitglied sieht nur fertige Gruppen; eine Einzelgruppe zählt als kampflos Platz 1.
 
 ### DJB-Werte
 

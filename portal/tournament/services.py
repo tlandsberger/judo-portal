@@ -10,6 +10,7 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import Max, Q
+from django.utils import timezone
 
 from . import classes, draw, grouping, source, systems
 from .models import (
@@ -325,18 +326,15 @@ class DrawLocked(ValueError):
         super().__init__("Gruppe hat schon Ergebnisse – die Auslosung lässt sich nicht mehr ändern")
 
 
+def _results() -> Any:
+    """``results`` und ``schedule`` importieren ``services``; deshalb erst bei Gebrauch laden."""
+    from . import results
+
+    return results
+
+
 DRAW_MODE_LABELS = dict(DRAW_MODES)
 SYSTEM_LABELS = {value: label for value, label in GroupSystem.choices if value}
-
-
-def has_results(group: Group) -> bool:
-    """Gibt es in der Gruppe einen entschiedenen Kampf, der kein Freilos ist? (Freundschaftskämpfe zählen nicht.)"""
-    return (
-        group.matches.filter(friendly=False, status=MatchStatus.DONE)
-        .exclude(white__isnull=True)
-        .exclude(blue__isnull=True)
-        .exists()
-    )
 
 
 def drawn_competitor_ids(tournament: Tournament) -> set[int]:
@@ -368,7 +366,7 @@ def set_draw_options(group: Group, system: str, draw_mode: str, by: Any) -> None
         raise ValueError("Unbekanntes Kampfsystem oder unbekannte Auslosung.")
     if (group.system, group.draw_mode) == (system, draw_mode):
         return
-    if has_results(group):
+    if _results().has_decided_bout(group):
         raise DrawLocked
     old = [group.system, group.draw_mode]
     group.system, group.draw_mode = system, draw_mode
@@ -390,7 +388,7 @@ def draw_group(g: Group, by: Any, seed: int | None = None) -> list[Match]:
     Bisherige Kämpfe (ohne Ergebnis) werden gelöscht, Freundschaftskämpfe bleiben. Der Seed steht an der Gruppe und im
     Protokoll, damit sich die Auslosung nachvollziehen lässt.
     """
-    if has_results(g):
+    if _results().has_decided_bout(g):
         raise DrawLocked
     members = sorted(g.members.filter(status=CompetitorStatus.PRESENT), key=lambda c: c.pk)
     if len(members) < 2:
@@ -403,7 +401,11 @@ def draw_group(g: Group, by: Any, seed: int | None = None) -> list[Match]:
     g.matches.filter(friendly=False).delete()
     g.draw_seed = seed
     g.save(update_fields=["draw_seed"])
+    from . import schedule
+
     matches = systems.build(g, order)
+    schedule.sync_mat(g)  # Kämpfe einer Gruppe mit Matte stehen sofort im Kampfplan
+    schedule.append_ready(g)
     system = systems.effective_system(g, len(members), settings)
     log(
         g.tournament,
@@ -418,7 +420,7 @@ def draw_group(g: Group, by: Any, seed: int | None = None) -> list[Match]:
 @transaction.atomic
 def undo_draw(g: Group, by: Any) -> None:
     """Auslosung zurücknehmen: Kämpfe löschen (nur ohne Ergebnisse); danach lässt sich die Gruppe wieder ändern."""
-    if has_results(g):
+    if _results().has_decided_bout(g):
         raise DrawLocked
     deleted, _ = g.matches.filter(friendly=False).delete()
     g.draw_seed = None
@@ -526,10 +528,9 @@ class MemberPlacement:
 
 
 def placements_for_member(member_id: int) -> list[MemberPlacement]:
-    """Plätze eines Mitglieds in Turnieren, neueste zuerst. Gezählt wird nur, wo in der Gruppe mindestens ein
-    Kampf (kein Freundschaftskampf) entschieden ist."""
-    from . import results  # results importiert services
-
+    """Plätze eines Mitglieds in Turnieren, neueste zuerst. Gezählt werden nur fertige Gruppen: Einzelgruppe (kampflos
+    Platz 1) oder alle Kämpfe (ohne Freundschaftskämpfe) abgeschlossen."""
+    results = _results()
     found: list[MemberPlacement] = []
     groups = (
         Group.objects.filter(members__member_id=member_id)
@@ -537,8 +538,10 @@ def placements_for_member(member_id: int) -> list[MemberPlacement]:
         .order_by("-tournament__day", "-tournament_id", "number", "pk")
         .distinct()
     )
+    today = timezone.localdate()
     for group in groups:
-        if not group.matches.filter(friendly=False, status=MatchStatus.DONE).exists():
+        # erst ab dem Turniertag: eine am Vorabend gebildete Einzelgruppe ist noch kein Platz
+        if group.tournament.day > today or not results.is_finished(group):
             continue
         for p in results.placements(group):
             if p.competitor.member_id == member_id:

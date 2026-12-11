@@ -4,7 +4,8 @@ import { ADMIN_STATE, expectNoA11yViolations, importMembers, localDateTime, more
 // Turnier vom Termin bis zu den Ergebnissen (ADR zum Turniermanagement, Stufe 1): Wettkämpfer übernehmen, Klassen,
 // Waage per Einmalcode koppeln und wiegen, Gruppen vorschlagen und per Ziehen ändern, auslosen, Kampfplan, Ergebnis.
 test("Turnier: Wettkämpfer, Waage koppeln, Gruppen, Auslosen, Kampfplan und Ergebnis", async ({ browser }) => {
-  const admin = await (await browser.newContext({ storageState: ADMIN_STATE })).newPage();
+  // hohes Fenster: beim Ziehen müssen Karten und Ziel gleichzeitig sichtbar sein
+  const admin = await (await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 1280, height: 1800 } })).newPage();
   await importMembers(admin);
 
   // Veranstaltung mit einem Termin
@@ -104,32 +105,46 @@ test("Turnier: Wettkämpfer, Waage koppeln, Gruppen, Auslosen, Kampfplan und Erg
   await expect(admin.getByText(/Vorschlag übernommen: \d+ neue Gruppen\./)).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  // Einen Wettkämpfer per Ziehen in die Gruppe von Ben legen; die Karten werden neu gezeichnet
+  // Mia per Ziehen in die benachbarte Karte legen (der Weg führt über keine andere Karte); die Karten werden neu gezeichnet
   const benCard = admin.locator("section[id^='group-']").filter({ has: admin.locator("li[data-competitor]", { hasText: "Ben Beispiel" }) });
   const inBenCard = (name: string) => benCard.locator("li[data-competitor]", { hasText: name });
-  const mover = (await inBenCard("Mia Muster").count()) === 0 ? "Mia Muster" : "Clara Clever";
+  const mover = "Mia Muster";
+  const moverCard = admin.locator("#groups > section").filter({ has: admin.locator("li[data-competitor]", { hasText: mover }) });
+  const before = moverCard.locator("xpath=preceding-sibling::section[1]");
+  const target = (await before.count()) > 0 ? before : moverCard.locator("xpath=following-sibling::section[1]");
+  const targetId = (await target.getAttribute("id"))!;
   // am Namen anfassen: Auswahlfelder und Knöpfe der Karte sind vom Ziehen ausgenommen
   const handle = (await admin.locator("li[data-competitor]", { hasText: mover }).locator("strong").boundingBox())!;
-  const drop = (await benCard.locator("ul.group-members").boundingBox())!;
+  const drop = (await target.locator("ul.group-members").boundingBox())!;
   await admin.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await admin.mouse.down();
   await admin.mouse.move(handle.x + 20, handle.y + 20, { steps: 5 });
   await admin.mouse.move(drop.x + drop.width / 2, drop.y + drop.height - 10, { steps: 15 });
   await admin.mouse.move(drop.x + drop.width / 2, drop.y + drop.height - 5, { steps: 5 });
   await admin.mouse.up();
-  await expect(inBenCard(mover)).toBeVisible();
   await expect(admin.locator("#groups-status")).toHaveText("Wettkämpfer verschoben.");
   await expect(admin.locator("li[data-competitor]", { hasText: mover })).toHaveCount(1);
+  await expect(admin.locator(`#${targetId}`).locator("li[data-competitor]", { hasText: mover })).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  // Freundschaftskämpfe, falls eine Gruppe mit nur einem Wettkämpfer da ist
-  const friendly = admin.getByRole("link", { name: "Freundschaftskämpfe vorschlagen" }).first();
-  if (await friendly.count()) {
-    await friendly.click();
-    await expect(admin.getByRole("heading", { level: 1, name: "Freundschaftskämpfe" })).toBeVisible();
-    await expectNoA11yViolations(admin);
-    await admin.getByRole("link", { name: "Zu den Gruppen" }).click();
+  // Alle in die Gruppe von Ben legen und David allein abteilen: So gibt es sicher eine Einzelgruppe mit
+  // Freundschaftskämpfen und Ben bleibt mit zwei anderen auslosbar.
+  const benGroup = ((await benCard.getByRole("heading", { level: 2 }).textContent()) ?? "").trim();
+  for (const name of ["Mia Muster", "Clara Clever", "David Dachs"]) {
+    if ((await inBenCard(name).count()) === 0) {
+      await admin.getByLabel(`${name} in Gruppe …`).selectOption({ label: benGroup });
+      await admin.locator("li[data-competitor]", { hasText: name }).getByRole("button", { name: "Verschieben" }).click();
+      await expect(inBenCard(name)).toBeVisible();
+    }
   }
+  await benCard.getByText("Teilen oder zusammenlegen").click();
+  await benCard.getByLabel("David Dachs abteilen").check();
+  await benCard.getByRole("button", { name: "Ausgewählte abteilen" }).click();
+  await expect(admin.getByText(/ angelegt\./).first()).toBeVisible();
+  await admin.getByRole("link", { name: "Freundschaftskämpfe vorschlagen" }).click();
+  await expect(admin.getByRole("heading", { level: 1, name: "Freundschaftskämpfe" })).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Zu den Gruppen" }).click();
 
   // Auslosen
   await benCard.getByRole("button", { name: "Auslosen" }).click();
@@ -161,6 +176,7 @@ test("Turnier: Wettkämpfer, Waage koppeln, Gruppen, Auslosen, Kampfplan und Erg
   await admin.getByLabel("Status von Ben Beispiel").selectOption({ label: "nicht erschienen" });
   await admin.getByRole("row", { name: /Ben Beispiel/ }).getByRole("button", { name: "Setzen" }).click();
   await expect(admin.getByRole("heading", { level: 1, name: /Ben Beispiel: nicht erschienen\?/ })).toBeVisible();
+  await expect(admin.getByRole("alert")).toContainText("Offene Kämpfe gehen an die Gegner");
   await expectNoA11yViolations(admin);
   await admin.getByRole("link", { name: "Abbrechen" }).click();
   await expect(admin.getByRole("heading", { level: 1, name: "Wettkämpfer" })).toBeVisible();

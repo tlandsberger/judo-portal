@@ -35,7 +35,7 @@ def group_seconds(group: Group) -> int:
     return len(_open_matches(group)) * match_seconds(group)
 
 
-def _sync_mat(group: Group) -> None:
+def sync_mat(group: Group) -> None:
     group.matches.filter(status__in=OPEN).exclude(mat=group.mat).update(mat=group.mat)
 
 
@@ -59,7 +59,7 @@ def assign_mats(t: Tournament) -> None:
         g.save(update_fields=["mat"])
     for g in groups:
         if g.mat is not None:
-            _sync_mat(g)
+            sync_mat(g)
 
 
 @transaction.atomic
@@ -73,7 +73,7 @@ def set_mat(group: Group, mat: int, by: Any) -> None:
     old = group.mat
     group.mat = mat
     group.save(update_fields=["mat"])
-    _sync_mat(group)
+    sync_mat(group)
     services.log(t, by, "group_mat", f"{group.name}: Matte {mat}", {"group": group.pk, "mat": [old, mat]})
 
 

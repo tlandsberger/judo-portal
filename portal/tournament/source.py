@@ -5,11 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from django.utils import timezone
 
 from portal.events.models import Occurrence, Participation, ParticipationStatus
-from portal.events.services import MANAGE_EVENTS
+from portal.events.services import MANAGE_EVENTS, team_participation
 from portal.members.models import Gender, Grade
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "OccurrenceInfo",
     "OccurrenceNotFound",
     "ParticipantData",
+    "is_team_member",
     "occurrence_info",
     "participants",
 ]
@@ -40,10 +42,19 @@ class OccurrenceInfo:
 
 
 def occurrence_info(occurrence_id: int) -> OccurrenceInfo:
-    occurrence = Occurrence.objects.select_related("event").filter(pk=occurrence_id).first()
+    # abgesagte Termine bekommen kein Turnier (die Oberfläche bietet es dort nicht an)
+    occurrence = Occurrence.objects.select_related("event").filter(pk=occurrence_id, cancelled_at__isnull=True).first()
     if occurrence is None:
         raise OccurrenceNotFound(occurrence_id)
     return OccurrenceInfo(title=occurrence.event.title, day=timezone.localdate(occurrence.starts_at))
+
+
+def is_team_member(occurrence_id: int, user: Any) -> bool:
+    """Ist der Benutzer Übungsleiter (Rolle mit ``is_team``) an diesem Termin?"""
+    if not getattr(user, "is_authenticated", False):
+        return False
+    occurrence = Occurrence.objects.filter(pk=occurrence_id).first()
+    return occurrence is not None and team_participation(user, occurrence) is not None
 
 
 @dataclass(frozen=True)

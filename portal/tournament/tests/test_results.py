@@ -211,8 +211,9 @@ def test_withdrawal_in_pool_decides_remaining(tournament, head) -> None:
     friendly.refresh_from_db()
     assert friendly.status == MatchStatus.VOID
     assert bout(group, b, c).status == MatchStatus.READY
-    # zurück auf „dabei“ ändert keine Ergebnisse
-    competitors.set_status(a, CompetitorStatus.PRESENT, head)
+    # zurück auf „dabei“ nach der Auslosung geht nicht und ändert keine Ergebnisse
+    with pytest.raises(ValueError, match="nicht zurücknehmen"):
+        competitors.set_status(a, CompetitorStatus.PRESENT, head)
     assert bout(group, a, c).winner_id == c.pk
 
 
@@ -310,7 +311,7 @@ def test_result_view_rights(client, tournament, trainer, parent, head) -> None:
     m = bout(group, a, b)
     client.force_login(trainer)
     assert client.get(reverse("tournament_result", args=[tournament.pk, m.pk])).status_code == 403
-    assert client.get(reverse("tournament_results", args=[tournament.pk])).status_code == 200
+    assert client.get(reverse("tournament_results", args=[tournament.pk])).status_code == 403  # nicht im Team
     client.force_login(parent)
     assert client.get(reverse("tournament_results", args=[tournament.pk])).status_code == 403
     client.logout()
@@ -594,3 +595,15 @@ def test_status_change_after_draw_needs_confirm(client, tournament, head) -> Non
     assert client.post(url, {"status": "withdrawn", "confirm": "1"}).status_code == 302
     a.refresh_from_db()
     assert a.status == CompetitorStatus.WITHDRAWN and bout(group, a, b).winner_id == b.pk
+
+
+def test_status_back_to_present_after_draw_shows_message(client, tournament, head) -> None:
+    _group, (a, _b, _c) = make_group(tournament, 3)
+    competitors.set_status(a, CompetitorStatus.WITHDRAWN, head)
+    client.force_login(head)
+    response = client.post(
+        reverse("tournament_competitor_status", args=[tournament.pk, a.pk]), {"status": "present"}, follow=True
+    )
+    assert "Ein Ausfall nach der Auslosung lässt sich nicht zurücknehmen." in response.content.decode()
+    a.refresh_from_db()
+    assert a.status == CompetitorStatus.WITHDRAWN

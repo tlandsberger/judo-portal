@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from portal.events.tests.conftest import make_occurrence
-from portal.tournament import draw, services, systems
+from portal.tournament import draw, results, services, systems
 from portal.tournament.models import Competitor, CompetitorStatus, Group, MatchStatus, Tournament, TournamentLog
 
 
@@ -89,7 +89,7 @@ def test_draw_skips_absent_and_needs_two(tournament, head) -> None:
 def test_redraw_only_without_results(tournament, head) -> None:
     group, _ = make_group(tournament, 12, system="double_ko")
     services.draw_group(group, head, seed=3)
-    assert not services.has_results(group)  # Freilose zählen nicht als Ergebnis
+    assert not results.has_decided_bout(group)  # Freilose zählen nicht als Ergebnis
     services.draw_group(group, head, seed=4)
     m = group.matches.filter(status=MatchStatus.READY).first()
     m.winner, m.status, m.result = m.white, MatchStatus.DONE, "ippon"
@@ -155,3 +155,18 @@ def test_failed_draw_keeps_options(client, head, tournament) -> None:
     group.refresh_from_db()
     assert (group.system, group.draw_mode) == ("", "")
     assert not TournamentLog.objects.filter(action="group_options").exists()
+
+
+def test_draw_group_with_mat_puts_fights_in_queue(tournament, head) -> None:
+    from portal.tournament import schedule
+
+    group, _people = make_group(tournament, 3)
+    group.mat = 2
+    group.save()
+    services.draw_group(group, head, seed=5)
+    assert {m.group_id for m in schedule.queue(tournament, 2)} == {group.pk}
+    assert len(schedule.queue(tournament, 2)) == 3 and all(m.order for m in schedule.queue(tournament, 2))
+    services.undo_draw(group, head)
+    assert schedule.queue(tournament, 2) == []
+    services.draw_group(group, head, seed=6)
+    assert len(schedule.queue(tournament, 2)) == 3

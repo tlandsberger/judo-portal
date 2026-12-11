@@ -17,8 +17,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
-from portal.accounts.models import Role
 from portal.accounts.permissions import role_required
+from portal.core import audit
 
 from . import classes, competitors, devices, export, grouping, results, schedule, services, source, systems
 from .forms import AgeClassForm, CompetitorForm, ResultForm, SettingsForm, WeighForm
@@ -36,8 +36,24 @@ from .models import (
 )
 
 _manage_events = role_required(*source.MANAGE_EVENTS)
-# Ergebnisse sehen Turnierleitung und Übungsleiter (Spec 5.9)
-_see_results = role_required(*source.MANAGE_EVENTS, Role.TRAINER)
+
+
+def _see_results(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """Ergebnisse sehen die Turnierleitung und die Übungsleiter dieses Termins; alle anderen bekommen 403."""
+
+    @wraps(view)
+    def wrapper(request: HttpRequest, pk: int, *args: Any, **kwargs: Any) -> HttpResponse:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        tournament = get_object_or_404(Tournament, pk=pk)
+        if not (
+            request.user.has_role(*source.MANAGE_EVENTS)
+            or source.is_team_member(tournament.occurrence_id, request.user)
+        ):
+            raise PermissionDenied
+        return view(request, pk, *args, **kwargs)
+
+    return wrapper
 
 
 def manage(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
@@ -229,7 +245,10 @@ def tournament_competitor_status(request: HttpRequest, pk: int, competitor_id: i
                 "label": CompetitorStatus(status).label,
             },
         )
-    competitors.set_status(competitor, status, request.user)
+    try:
+        competitors.set_status(competitor, status, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
     return redirect("tournament_competitors", pk=tournament.pk)
 
 
@@ -411,7 +430,7 @@ def _card(group: Group | None, tournament: Tournament, targets: list[Group]) -> 
         "single": len(members) == 1,
         "locked": group.has_matches,
         "matches": services.group_matches(group),
-        "has_results": services.has_results(group),
+        "has_results": results.has_decided_bout(group),
         "ranking": _ranking_blocks(group),
         "systems": GroupSystem.choices,
         "draw_modes": [("", "Turnier-Standard"), *services.DRAW_MODES],
@@ -511,8 +530,10 @@ def tournament_group_action(request: HttpRequest, pk: int, group_id: int) -> Htt
             messages.success(request, f"{new.name} angelegt.")
         elif action == "merge":
             other = get_object_or_404(Group, pk=request.POST.get("other") or 0, tournament=tournament)
+            merged_name = other.name
             services.merge(group, other, request.user)
-            messages.success(request, f"{other.name} in {group.name} zusammengelegt.")
+            group.refresh_from_db()  # ``_renumber`` kann den Namen ändern
+            messages.success(request, f"{merged_name} in {group.name} zusammengelegt.")
         elif action == "draw":
             with transaction.atomic():  # schlägt die Auslosung fehl, bleiben auch System und Modus unverändert
                 services.set_draw_options(
@@ -688,10 +709,11 @@ def tournament_results(request: HttpRequest, pk: int) -> HttpResponse:
     groups = []
     for group in tournament.groups.all():
         matches = services.group_matches(group)
-        if not any(not m.friendly for m in matches):
+        if not any(not m.friendly for m in matches) and not results.is_single(group):
             continue
         decided = results.has_results(group)
         placed = results.placements(group) if decided else []
+        finished = results.is_finished(group)
         for m in matches:
             m.outcome = results.RESULT_LABELS.get(m.result, "")  # type: ignore[attr-defined]
         groups.append(
@@ -700,7 +722,7 @@ def tournament_results(request: HttpRequest, pk: int) -> HttpResponse:
                 "placements": placed,
                 "decided": decided,
                 "playoff": results.playoff_needed(group, placed),
-                "finished": all(m.status in systems.CLOSED for m in matches if not m.friendly),
+                "finished": finished,
                 "matches": matches if can_manage else [],
                 "ranking": _ranking_blocks(group) if can_manage else None,
             }
@@ -717,6 +739,12 @@ def tournament_results_export(request: HttpRequest, pk: int) -> HttpResponse:
     """Ergebnisse als Excel-Datei; enthält personenbezogene Daten und wird protokolliert."""
     tournament = get_object_or_404(Tournament, pk=pk)
     services.log(tournament, request.user, "export", "Ergebnisse exportiert")
+    audit.log(
+        request.user,
+        audit.Area.EVENTS,
+        "export",
+        f"Turnierergebnisse {tournament.title} am {tournament.day:%d.%m.%Y} exportiert",
+    )
     response = HttpResponse(export.workbook(tournament), content_type=export.CONTENT_TYPE)
     name = f"turnier-{tournament.day:%Y-%m-%d}-{slugify(tournament.title) or 'turnier'}.xlsx"
     response["Content-Disposition"] = f'attachment; filename="{name}"'

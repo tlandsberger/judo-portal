@@ -34,6 +34,15 @@ def test_create_unknown_occurrence(client, head) -> None:
     assert client.post(reverse("tournament_create", args=[999])).status_code == 404
 
 
+def test_create_refused_for_cancelled_occurrence(client, head) -> None:
+    occurrence = make_occurrence()
+    occurrence.cancelled_at = timezone.now()
+    occurrence.save()
+    client.force_login(head)
+    assert client.post(reverse("tournament_create", args=[occurrence.pk])).status_code == 404
+    assert not Tournament.objects.exists()
+
+
 def test_menu_entry_on_occurrence(client, head) -> None:
     occurrence = make_occurrence()
     client.force_login(head)
@@ -124,3 +133,26 @@ def test_only_source_knows_portal_apps() -> None:
             if any(n.startswith(("portal.events", "portal.members")) for n in names):
                 offenders.append(f"{relative}: {names}")
     assert not offenders
+
+
+def test_occurrence_page_for_team_and_cancelled(client, head, trainer, parent) -> None:
+    from portal.events import services as events_services
+    from portal.events.tests.conftest import role
+
+    occurrence = make_occurrence()
+    url = reverse("occurrence_detail", args=[occurrence.pk])
+    tournament = services.create_for_occurrence(occurrence.pk, head)
+    results_url = reverse("tournament_results", args=[tournament.pk])
+    client.force_login(trainer)
+    assert results_url not in client.get(url).content.decode()  # nicht im Team
+    events_services.set_team(occurrence, events_services.own_member(trainer), role("Trainer"))
+    page = client.get(url).content.decode()
+    assert results_url in page and "Turnier anlegen" not in page
+    assert f'href="{reverse("tournament_overview", args=[tournament.pk])}"' not in page
+    client.force_login(head)
+    assert "Turnier öffnen" in client.get(url).content.decode()
+    # abgesagter Termin: kein „Turnier anlegen“
+    cancelled = make_occurrence()
+    events_services.cancel(cancelled, head, notify=False)
+    assert "Turnier anlegen" not in client.get(reverse("occurrence_detail", args=[cancelled.pk])).content.decode()
+    assert "Turnier anlegen" in client.get(reverse("occurrence_detail", args=[make_occurrence().pk])).content.decode()

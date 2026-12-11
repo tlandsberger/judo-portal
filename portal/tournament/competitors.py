@@ -117,11 +117,13 @@ def in_draw(competitor: Competitor) -> bool:
 @transaction.atomic
 def set_status(competitor: Competitor, status: str, by: Any) -> None:
     """Status setzen; wer ausfällt („nicht erschienen“, „ausgeschieden“), verliert seine offenen Kämpfe mit
-    Fusen-gachi bzw. Kiken (``results.withdraw``). Zurück auf „dabei“ ändert keine Ergebnisse."""
+    Fusen-gachi bzw. Kiken (``results.withdraw``). Zurück auf „dabei“ geht nur vor der Auslosung."""
     if status not in CompetitorStatus.values:
         raise ValueError(status)
     if competitor.status == status:
         return
+    if status == CompetitorStatus.PRESENT and in_draw(competitor):
+        raise ValueError("Ein Ausfall nach der Auslosung lässt sich nicht zurücknehmen.")
     old = competitor.status
     competitor.status = status
     competitor.save(update_fields=["status"])

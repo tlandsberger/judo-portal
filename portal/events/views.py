@@ -281,7 +281,7 @@ def occurrence_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "recommendation": services.is_recommendation(occurrence),
         "attachments": list(occurrence.event.attachments.all()),
     }
-    if services.can_manage_events(user):
+    if lead:  # Turnierleitung und Übungsleiter des Termins (Ergebnisse)
         context["tournament"] = tournament_services.for_occurrence(occurrence.pk)
     if lead:
         context["note_form"] = NoteForm(instance=occurrence)

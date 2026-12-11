@@ -124,9 +124,30 @@ def _has_result(m: Match) -> bool:
     return m.status == MatchStatus.DONE and m.white_id is not None and m.blue_id is not None
 
 
-def has_results(g: Group) -> bool:
-    """Gibt es in der Gruppe mindestens einen entschiedenen Kampf (ohne Freundschaftskämpfe und Freilose)?"""
+def has_decided_bout(g: Group) -> bool:
+    """Gibt es in der Gruppe mindestens einen entschiedenen Kampf (ohne Freundschaftskämpfe und Freilose)? Danach
+    bleibt die Auslosung."""
     return any(_has_result(m) for m in g.matches.filter(friendly=False, status=MatchStatus.DONE))
+
+
+def is_single(g: Group) -> bool:
+    """Genau ein Wettkämpfer da und keine Kämpfe (außer Freundschaftskämpfen): kampflos Platz 1."""
+    return (
+        g.members.filter(status=CompetitorStatus.PRESENT).count() == 1 and not g.matches.filter(friendly=False).exists()
+    )
+
+
+def has_results(g: Group) -> bool:
+    """Hat die Gruppe ein Ergebnis zum Anzeigen: ein entschiedener Kampf oder eine Einzelgruppe (kampflos Platz 1)?"""
+    return has_decided_bout(g) or is_single(g)
+
+
+def is_finished(g: Group) -> bool:
+    """Sind die Plätze endgültig: Einzelgruppe oder alle Kämpfe (ohne Freundschaftskämpfe) abgeschlossen?"""
+    if is_single(g):
+        return True
+    matches = list(g.matches.filter(friendly=False))
+    return bool(matches) and all(m.status in systems.CLOSED for m in matches) and has_decided_bout(g)
 
 
 def _dependents(m: Match) -> list[Match]:
@@ -309,7 +330,8 @@ def placements(g: Group) -> list[Placement]:
     K.-o. und Doppel-K.-o. aus dem Baum (``systems.ko_places``). Freundschaftskämpfe zählen nie."""
     matches = list(g.matches.filter(friendly=False).select_related("white", "blue", "winner"))
     if not matches:
-        return []
+        single = list(g.members.filter(status=CompetitorStatus.PRESENT)) if is_single(g) else []
+        return [Placement(1, c, 0, 0) for c in single]
     if any(m.bracket == MatchBracket.POOL for m in matches):
         members = {c for m in matches for c in (m.white, m.blue) if c is not None}
         finished = all(m.status in systems.CLOSED for m in matches)
