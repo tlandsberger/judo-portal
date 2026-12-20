@@ -41,6 +41,7 @@ Cloudflare-Tunnel ─▶ Traefik (TLS) ─▶ judo-portal (Docker)
 | `portal.help` | Hilfe im Portal: Kapitel je Rolle, Kontexthilfe, Screenshots aus Playwright (ADR 0016) |
 | `portal.assistant` | KI-Assistent Uke: Chat, Werkzeuge mit den Rechten des Benutzers, Verlauf 30 Tage (ADR 0028) |
 | `portal.billing` | Übungsleiterabrechnung: Stundensätze, Monatsabrechnung, Freigabe, PDF und CSV (ADR 0014) |
+| `portal.compliance` | Erklärungen und Nachweise für Übungsleiter: Vorlagen mit Textversionen, Abgaben, Prüfung, Führungszeugnis-Vermerk, Erinnerungen, Aufbewahrung (ADR 0037) |
 
 Texte von allauth (und anderen Paketen) in Du-Form und mit unseren Begriffen kommen aus eigenen Übersetzungen in
 `portal/locale/` (`LOCALE_PATHS`); allauth selbst bleibt unverändert.

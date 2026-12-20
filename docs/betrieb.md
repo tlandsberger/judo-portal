@@ -20,6 +20,7 @@ Produktiv in der Homecloud (Repo `tlandsberger/homecloud`, Stack `application/ju
 | `PORTAL_ASSISTANT_URL` | – | `http://judo_portal_llm:8080` | Sprachmodell für den Assistenten Uke (siehe unten); leer = aus |
 | `PORTAL_ASSISTANT_TIMEOUT` | – | `90` | Sekunden, die das Portal auf eine Antwort des Modells wartet |
 | `PORTAL_DATA_DIR` | – | `/data` | Datenbank, Backups und Anhänge (`uploads/`) |
+| `PORTAL_TRAINER_ALLOWANCE_LIMIT` | – | `3300` | Freibetrag der Übungsleiterpauschale (€ pro Jahr); nur für die Anzeige „Bisher abgerechnet“ unter Erklärungen und Nachweise, keine Sperre |
 | `PORTAL_BACKUP_HOUR` / `PORTAL_BACKUP_KEEP_DAYS` | – | `2` / `14` | nächtliches Backup |
 | `PORTAL_SECURE_COOKIES` | – | `true` | nur für lokale Tests ohne HTTPS auf `false` |
 | `PORTAL_TRUSTED_PROXIES` | – | private Netze | Proxys (Traefik), deren `X-Forwarded-For` als echte Client-IP gilt |
@@ -213,6 +214,9 @@ sie der nächtliche Job. Die technische Verwaltung zeigt sie nicht.
 - Anhänge an Veranstaltungen liegen unter `/data/uploads/` (ADR 0021). Das restic-Backup sichert sie mit, das
   nächtliche SQLite-Backup nicht. Beim Wiederherstellen der Datenbank bleiben die Dateien, wie sie sind; Anhänge, die
   nach dem Backup hochgeladen wurden, liegen dann ohne Eintrag im Ordner und stören nicht.
+- Nachweise (Erklärungen und Nachweise, ADR 0037) liegen unter `/data/uploads/nachweise/`, ohne öffentliche URL; das
+  Portal löscht sie nach der Bestätigung oder nach den Aufbewahrungsfristen. Führungszeugnisse werden nie gespeichert.
+  Das restic-Backup sichert den Ordner mit.
 - Wiederherstellen:
   ```bash
   docker stop judo_portal
