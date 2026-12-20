@@ -1,0 +1,8 @@
+{# Statusabzeichen eines Standes (Übersicht der Abteilungsleitung). #}
+{% if row.state == "missing" %}<span class="badge badge-soft badge-error badge-sm">fehlt</span>
+{% elif row.state == "expired" %}<span class="badge badge-soft badge-error badge-sm">abgelaufen</span>
+{% elif row.state == "rejected" %}<span class="badge badge-soft badge-error badge-sm">abgelehnt</span>
+{% elif row.state == "expiring" %}<span class="badge badge-ghost badge-sm">läuft bald ab</span>
+{% elif row.state == "pending" %}<span class="badge badge-ghost badge-sm">wird geprüft</span>
+{% elif row.state == "announced" %}<span class="badge badge-ghost badge-sm">angekündigt</span>
+{% else %}<span class="badge badge-ghost badge-sm">in Ordnung</span>{% endif %}

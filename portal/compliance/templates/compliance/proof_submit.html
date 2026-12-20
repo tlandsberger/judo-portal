@@ -1,0 +1,21 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'compliance_mine' %}{% endblock %}
+{% block back_label %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}{{ template.name }}{% endblock %}
+{% block page %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-nachweis"><div class="card-body gap-4">
+  <h2 class="card-title" id="h-nachweis">{% if police %}Führungszeugnis vorzeigen{% else %}Nachweis einreichen{% endif %}</h2>
+  {% if template.description %}<p class="whitespace-pre-line">{{ template.description }}</p>{% endif %}
+  {% if police %}
+  <p class="text-base-content/70">Das Führungszeugnis lädst du nicht hoch. Du zeigst es der Abteilungsleitung persönlich vor, sie trägt nur ein, dass sie es eingesehen hat.</p>
+  <form method="post">{% csrf_token %}<button type="submit" class="btn btn-primary">Liegt vor, bitte einsehen</button></form>
+  {% else %}
+  <form method="post" enctype="multipart/form-data" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div><button type="submit" class="btn btn-primary">Nachweis einreichen</button></div>
+  </form>
+  {% endif %}
+</div></section>
+{% endblock %}

@@ -91,6 +91,8 @@ def billing_submit(request: HttpRequest, year: int, month: int) -> HttpResponse:
         messages.error(request, str(error))
     else:
         messages.success(request, f"{claim.month_label} ist eingereicht.")
+        for text in services.submit_notices(member, claim.month):
+            messages.warning(request, text)
     return redirect("billing_month", year=year, month=month)
 
 

@@ -1,0 +1,16 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'compliance_mine' %}{% endblock %}
+{% block back_label %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}{{ template.name }}{% if year %} {{ year }}{% endif %}{% endblock %}
+{% block page %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-text"><div class="card-body gap-4">
+  <h2 class="card-title" id="h-text">Text</h2>
+  <div class="whitespace-pre-line">{{ version.text }}</div>
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div><button type="submit" class="btn btn-primary">Erklärung abgeben</button></div>
+  </form>
+</div></section>
+{% endblock %}

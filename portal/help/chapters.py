@@ -9,6 +9,8 @@ from typing import Any
 from portal.accounts.permissions import can_manage_users
 from portal.assistant import services as assistant
 from portal.billing import services as billing
+from portal.compliance import services as compliance
+from portal.compliance.trainers import is_trainer
 from portal.events import services as events
 from portal.members import services as members
 
@@ -39,6 +41,13 @@ def _manage_events(user: Any) -> bool:
 
 def _billing(user: Any) -> bool:
     return billing.can_decide(user)
+
+
+def _compliance(user: Any) -> bool:
+    if not user.is_authenticated:
+        return False
+    member = events.own_member(user)
+    return compliance.can_manage(user) or (member is not None and is_trainer(member))
 
 
 def _users(user: Any) -> bool:
@@ -129,6 +138,14 @@ CHAPTERS = (
         "Als Übungsleiter",
         "Stunden bestätigen und korrigieren, Monat einreichen, Frist und Rückgabe.",
         _team,
+    ),
+    Chapter(
+        "erklaerungen",
+        "Erklärungen und Nachweise",
+        "bi-patch-check",
+        "Als Übungsleiter",
+        "Erklärung abgeben, Nachweis und Führungszeugnis, Vorlagen, Prüfen, Übersicht, Fristen.",
+        _compliance,
     ),
     Chapter(
         "mitglieder",

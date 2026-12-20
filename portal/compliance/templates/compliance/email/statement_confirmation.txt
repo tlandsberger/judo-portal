@@ -1,0 +1,13 @@
+{% autoescape off %}{{ user.greeting }},
+
+hier ist deine Bestätigung: Du hast am {{ given_at|date:"d.m.Y" }} um {{ given_at|time:"H:i" }} Uhr die Erklärung „{{ template.name }}“ (Version {{ version.number }}){% if statement.year %} für {{ statement.year }}{% endif %} für {{ member.first_name }} {{ member.last_name }} abgegeben.
+
+Text der Erklärung:
+
+{{ version.text }}
+
+Bitte bewahre diese Mail als Beleg auf.
+
+Wedeler TSV e.V. – Abteilung Judo
+judo@wedeler-tsv.de · https://www.wedeler-tsv.de/sportangebote-judo/
+{% endautoescape %}

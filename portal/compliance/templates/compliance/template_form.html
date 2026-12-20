@@ -1,0 +1,40 @@
+{% extends "layouts/page.html" %}
+{% block title %}{% if template %}{{ template.name }}{% else %}Neue Vorlage{% endif %}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'compliance_templates' %}{% endblock %}
+{% block back_label %}Vorlagen{% endblock %}
+{% block heading %}{% if template %}{{ template.name }}{% elif kind == "proof" %}Neuer Nachweis{% else %}Neue Erklärung{% endif %}{% endblock %}
+{% block page %}
+{% if form.warnings %}
+<div role="alert" class="alert alert-soft alert-error mb-6"><i class="bi bi-exclamation-triangle text-lg" aria-hidden="true"></i><span>{% for warning in form.warnings %}{{ warning }}{% if not forloop.last %} {% endif %}{% endfor %}</span></div>
+{% endif %}
+<section class="card mb-6 bg-base-100 shadow-sm" aria-labelledby="h-vorlage"><div class="card-body gap-4">
+  <h2 class="card-title" id="h-vorlage">Vorlage</h2>
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div><button type="submit" class="btn btn-primary">Speichern</button></div>
+  </form>
+</div></section>
+{% if template %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-versionen"><div class="card-body">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="card-title" id="h-versionen">Textversionen</h2>
+    <a class="btn btn-outline btn-sm" href="{% url 'compliance_template_version' template.pk %}">Neue Textversion</a>
+  </div>
+  {% if versions %}
+  <ul class="list">
+    {% for version in versions %}
+    <li class="list-row px-0">
+      <div class="list-col-grow">
+        <span class="font-semibold">Version {{ version.number }}</span>
+        <span class="text-sm text-base-content/70">· gilt ab {{ version.valid_from|date:"d.m.Y" }}{% if version.created_by_name %} · {{ version.created_by_name }}{% endif %}</span>
+        {% if version.requires_renewal %}<span class="badge badge-ghost badge-sm">erneute Abgabe nötig</span>{% endif %}
+        <div class="mt-1 whitespace-pre-line text-sm">{{ version.text|truncatechars:300 }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-base-content/70">Noch keine Textversion. Ohne gültige Textversion erscheint die Vorlage bei niemandem.</p>{% endif %}
+</div></section>
+{% endif %}
+{% endblock %}

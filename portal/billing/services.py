@@ -8,13 +8,14 @@ Einreichen werden Minuten, Satz und Betrag als Zeilen eingefroren; bis zum Zurü
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
 from portal.accounts.models import Role, User
@@ -284,6 +285,28 @@ def pending_confirmations(overviews: list[Month]) -> list[Participation]:
 
 
 # Ablauf
+
+
+SubmitNotice = Callable[[Member, date], str | None]
+_submit_notices: list[SubmitNotice] = []
+
+
+def register_submit_notice(check: SubmitNotice) -> None:
+    """Hinweis nach dem Einreichen (z. B. fehlende Erklärung aus ``portal.compliance``): Text oder ``None``."""
+    if check not in _submit_notices:
+        _submit_notices.append(check)
+
+
+def submit_notices(member: Member, month: date) -> list[str]:
+    return [text for check in _submit_notices if (text := check(member, month))]
+
+
+def year_total(member: Member, year: int) -> Decimal:
+    """Summe der eingereichten und freigegebenen Abrechnungen eines Jahres (alle Rollen)."""
+    total = Claim.objects.filter(
+        member=member, status__in=(ClaimStatus.SUBMITTED, ClaimStatus.APPROVED), month__year=year
+    ).aggregate(total=Sum("total_amount"))["total"]
+    return total or Decimal("0")
 
 
 @transaction.atomic

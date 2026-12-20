@@ -1,0 +1,17 @@
+{% extends "layouts/page.html" %}
+{% block title %}Führungszeugnis erfassen{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'compliance_overview' %}{% endblock %}
+{% block back_label %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}Führungszeugnis erfassen{% endblock %}
+{% block intro %}{{ member }}{% endblock %}
+{% block page %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-erfassen"><div class="card-body gap-4">
+  <h2 class="card-title" id="h-erfassen">Einsicht eintragen</h2>
+  <p class="text-base-content/70">Das Führungszeugnis wird nicht gespeichert, nur dass du es eingesehen hast.</p>
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div><button type="submit" class="btn btn-primary">Führungszeugnis erfassen</button></div>
+  </form>
+</div></section>
+{% endblock %}

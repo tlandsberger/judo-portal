@@ -14,6 +14,8 @@
         <li>die Daten von {{ member.display_name }}{% if member.member_number %} (Nr. {{ member.member_number }}){% endif %}</li>
         <li>{{ preview.participations }} Teilnahme{{ preview.participations|pluralize:"n" }} an Terminen</li>
         <li>{{ preview.claims }} Abrechnung{{ preview.claims|pluralize:"en" }} mit Stundensätzen</li>
+        <li>{{ preview.statements }} Erklärung{{ preview.statements|pluralize:"en" }}</li>
+        <li>{{ preview.proofs }} Nachweis{{ preview.proofs|pluralize:"e" }} mit Dateien</li>
         <li>{{ preview.links|length }} Verknüpfung{{ preview.links|length|pluralize:"en" }} mit Benutzern{% for link in preview.links %}{% if forloop.first %}: {% endif %}{{ link.user.display_name }} ({{ link.get_kind_display }}){% if not forloop.last %}, {% endif %}{% endfor %}</li>
         {% if preview.users_deleted %}<li>die Zugänge von {% for user in preview.users_deleted %}{{ user.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}, weil sie danach kein Mitglied mehr haben (sie bekommen eine Mail)</li>{% endif %}
         <li>die Protokolleinträge zu {{ member.first_name }}</li>

@@ -81,6 +81,38 @@ def groups(context: Any) -> list[Group]:
                 ("billing_month",) if decider else ("billing_month", "claim_detail"),
             )
         )
+    if can("can_manage_compliance"):
+        own.items.append(
+            Item(
+                "Erklärungen und Nachweise",
+                "bi-patch-check",
+                "compliance_overview",
+                "Stand der Übungsleiter, prüfen und Vorlagen pflegen",
+                (
+                    "compliance_mine",
+                    "compliance_declare",
+                    "compliance_proof_submit",
+                    "compliance_export",
+                    "compliance_reviews",
+                    "compliance_review",
+                    "compliance_templates",
+                    "compliance_template_add",
+                    "compliance_template_edit",
+                    "compliance_template_version",
+                    "compliance_record_certificate",
+                ),
+            )
+        )
+    elif can("can_compliance_self"):
+        own.items.append(
+            Item(
+                "Erklärungen und Nachweise",
+                "bi-patch-check",
+                "compliance_mine",
+                "Erklärungen abgeben und Nachweise einreichen",
+                ("compliance_declare", "compliance_proof_submit"),
+            )
+        )
     own.items.append(
         Item("Meine Anmeldung", "bi-person-circle", "security", "Passkeys, Passwort und Geräte", sidebar=False)
     )

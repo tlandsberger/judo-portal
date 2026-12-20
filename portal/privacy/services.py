@@ -22,6 +22,7 @@ from django.utils import timezone
 from portal.accounts.models import EmailChange, Invitation, KnownDevice, Role, User
 from portal.assistant import services as assistant
 from portal.billing.models import Claim, Rate
+from portal.compliance.models import Proof, ProofReview, Statement
 from portal.core import audit
 from portal.events.models import CalendarFeed, CalendarHint, Participation
 from portal.members import child_access
@@ -135,6 +136,8 @@ class DeletionPreview:
     member: Member
     participations: int
     claims: int
+    statements: int
+    proofs: int
     links: list[MemberLink]
     users_deleted: list[User] = field(default_factory=list)
 
@@ -157,6 +160,8 @@ def preview_deletion(member: Member) -> DeletionPreview:
         member=member,
         participations=Participation.objects.filter(member=member).count(),
         claims=Claim.objects.filter(member=member).count(),
+        statements=member.statements.count(),
+        proofs=member.proofs.count(),
         links=list(MemberLink.objects.filter(member=member).select_related("user")),
         users_deleted=_orphaned_users(member),
     )
@@ -537,6 +542,40 @@ def export_member(member: Member) -> dict[str, Any]:
             }
             for claim in Claim.objects.filter(member=member)
         ],
+        "Erklärungen": [
+            {
+                "Vorlage": s.template.name,
+                "Version": s.version.number,
+                "Jahr": s.year,
+                "Abgegeben": _value(s.given_at),
+                "Abgegeben von": s.given_by_name,
+                "Auf Papier abgegeben am": _value(s.on_paper_date),
+                "Text": s.version.text,
+            }
+            for s in member.statements.select_related("template", "version")
+        ],
+        "Nachweise": [
+            {
+                "Vorlage": p.template.name,
+                "Status": p.get_status_display(),
+                "Ausgestellt am": _value(p.issued_on),
+                "Gültig bis": _value(p.valid_until),
+                "Eingereicht": _value(p.submitted_at),
+                "Eingereicht von": p.submitted_by_name,
+                "Dateiname": p.filename,
+                "Anmerkung": p.note,
+                "Prüfungen": [
+                    {
+                        "Prüfer": r.reviewer_name,
+                        "Zeitpunkt": _value(r.at),
+                        "Bestätigt": r.approved,
+                        "Begründung": r.reason,
+                    }
+                    for r in p.reviews.all()
+                ],
+            }
+            for p in member.proofs.select_related("template").prefetch_related("reviews")
+        ],
         "Protokoll": _audit_rows(audit.entries(member_id=member.pk)),
     }
     if deletion_date(member):
@@ -604,6 +643,33 @@ def export_user(user: User) -> dict[str, Any]:
             for o in AccessOffer.objects.filter(user=user).select_related("member")
         ],
         "Gespräche mit Uke": assistant.export(user),
+        "Abgegebene Erklärungen": [
+            {
+                "Mitglied": s.member.display_name,
+                "Vorlage": s.template.name,
+                "Version": s.version.number,
+                "Abgegeben": _value(s.given_at),
+            }
+            for s in Statement.objects.filter(given_by=user).select_related("member", "template", "version")
+        ],
+        "Eingereichte Nachweise": [
+            {
+                "Vorlage": p.template.name,
+                "Mitglied": p.member.display_name,
+                "Eingereicht": _value(p.submitted_at),
+                "Stand": p.get_status_display(),
+            }
+            for p in Proof.objects.filter(submitted_by=user).select_related("member", "template")
+        ],
+        "Geprüfte Nachweise": [
+            {
+                "Vorlage": r.proof.template.name,
+                "Mitglied": r.proof.member.display_name,
+                "Zeitpunkt": _value(r.at),
+                "Bestätigt": r.approved,
+            }
+            for r in ProofReview.objects.filter(reviewer=user).select_related("proof__member", "proof__template")
+        ],
         # Nur Einträge über den Benutzer selbst – nicht, was er (z. B. als Abteilungsleitung) bei anderen geändert hat.
         "Protokoll": _audit_rows(audit.AuditEntry.objects.filter(user_id=user.pk, member_id__isnull=True)),
     }
