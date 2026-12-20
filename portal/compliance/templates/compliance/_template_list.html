@@ -1,0 +1,14 @@
+{# Liste von Vorlagen mit Stand (aktiv/ausgemustert). #}
+{% if items %}
+<ul class="list">
+  {% for template in items %}
+  <li class="list-row items-center px-0">
+    <div class="list-col-grow">
+      <a class="link font-semibold" href="{% url 'compliance_template_edit' template.pk %}">{{ template.name }}</a>
+      {% if template.is_active %}<span class="badge badge-ghost badge-sm">aktiv</span>{% else %}<span class="badge badge-ghost badge-sm">inaktiv</span>{% endif %}
+      {% if template.marker %}<div class="text-sm text-base-content/70">{{ template.get_marker_display }}</div>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="text-base-content/70">Noch keine Vorlage angelegt.</p>{% endif %}

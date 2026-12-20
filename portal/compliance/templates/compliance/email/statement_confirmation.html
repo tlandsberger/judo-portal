@@ -1,0 +1,8 @@
+{% extends "email/base.html" %}
+{% block greeting %}{{ user.greeting }}{% endblock %}
+{% block content %}
+      <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">hier ist deine Bestätigung: Du hast am {{ given_at|date:"d.m.Y" }} um {{ given_at|time:"H:i" }} Uhr die Erklärung <strong>„{{ template.name }}“</strong> (Version {{ version.number }}){% if statement.year %} für {{ statement.year }}{% endif %} für {{ member.first_name }} {{ member.last_name }} abgegeben.</p>
+      <p style="margin:0 0 8px;font-size:14px;color:#5c5c5c;line-height:1.5;">Text der Erklärung:</p>
+      <p style="margin:0 0 16px;font-size:16px;line-height:1.5;white-space:pre-line;">{{ version.text }}</p>
+      <p style="margin:0;font-size:14px;color:#5c5c5c;line-height:1.5;">Bitte bewahre diese Mail als Beleg auf.</p>
+{% endblock %}

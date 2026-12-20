@@ -1,0 +1,22 @@
+{% extends "layouts/page.html" %}
+{% block title %}Vorlagen{% endblock %}
+{% block back_url %}{% url 'compliance_overview' %}{% endblock %}
+{% block back_label %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}Vorlagen{% endblock %}
+{% block intro %}Erklärungen und Nachweise, die der Verein von Übungsleitern verlangt.{% endblock %}
+{% block page %}
+<section class="card mb-6 bg-base-100 shadow-sm" aria-labelledby="h-erklaerungen"><div class="card-body">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="card-title" id="h-erklaerungen">Erklärungen</h2>
+    <a class="btn btn-outline btn-sm" href="{% url 'compliance_template_add' 'declaration' %}">Neue Erklärung</a>
+  </div>
+  {% include "compliance/_template_list.html" with items=declarations %}
+</div></section>
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-nachweise"><div class="card-body">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="card-title" id="h-nachweise">Nachweise</h2>
+    <a class="btn btn-outline btn-sm" href="{% url 'compliance_template_add' 'proof' %}">Neuer Nachweis</a>
+  </div>
+  {% include "compliance/_template_list.html" with items=proofs %}
+</div></section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "layouts/page.html" %}
+{% block title %}Prüfen{% endblock %}
+{% block back_url %}{% url 'compliance_overview' %}{% endblock %}
+{% block back_label %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}Prüfen{% endblock %}
+{% block intro %}Nachweise, die auf eine Prüfung warten.{% endblock %}
+{% block page %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-offen"><div class="card-body">
+  <h2 class="card-title" id="h-offen">Offen</h2>
+  {% if rows %}
+  <ul class="list">
+    {% for proof, can in rows %}
+    <li class="list-row items-center px-0">
+      <div class="list-col-grow">
+        <span class="font-semibold">{{ proof.template.name }}</span> – {{ proof.member }}
+        <div class="text-sm text-base-content/70">{{ proof.get_status_display|capfirst }} · {{ proof.submitted_at|date:"d.m.Y" }}{% if proof.submitted_by_name %} · von {{ proof.submitted_by_name }}{% endif %}</div>
+      </div>
+      {% if can %}<a class="btn btn-primary btn-sm" href="{% url 'compliance_review' proof.pk %}" aria-label="{{ proof.template.name }} von {{ proof.member }} prüfen">Prüfen</a>
+      {% else %}<span class="badge badge-ghost badge-sm">Du darfst diesen Nachweis nicht prüfen</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-base-content/70">Im Moment wartet nichts auf eine Prüfung.</p>{% endif %}
+</div></section>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "layouts/page.html" %}
+{% block title %}Erklärungen und Nachweise{% endblock %}
+{% block width %}wide{% endblock %}
+{% block heading %}Erklärungen und Nachweise{% endblock %}
+{% block intro %}Stand aller Übungsleiter.{% endblock %}
+{% block primary %}<a class="btn btn-primary" href="{% url 'compliance_reviews' %}">Prüfen{% if pending %} ({{ pending }}){% endif %}</a>{% endblock %}
+{% block more %}
+<li><a href="{% url 'compliance_templates' %}">Vorlagen</a></li>
+<li><a href="{% url 'compliance_export' %}">Als Excel exportieren</a></li>
+{% if own_trainer %}<li><a href="{% url 'compliance_mine' %}">Meine Erklärungen und Nachweise</a></li>{% endif %}
+{% endblock %}
+{% block page %}
+<div class="mb-4 flex flex-wrap items-center gap-2">
+  {% if only_open %}
+  <a class="btn btn-sm btn-outline" href="{% url 'compliance_overview' %}">Alle anzeigen</a>
+  <span class="text-sm text-base-content/70">Nur Übungsleiter mit offenen Punkten.</span>
+  {% else %}
+  <a class="btn btn-sm btn-outline" href="{% url 'compliance_overview' %}?offen=1">Nur offene anzeigen</a>
+  {% endif %}
+</div>
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-stand"><div class="card-body">
+  <h2 class="card-title" id="h-stand">Stand</h2>
+  {% if table %}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead class="text-base-content/70"><tr>
+        <th scope="col">Übungsleiter</th>
+        {% for pk, year, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+        {% if police %}<th scope="col"><span class="sr-only">Aktion</span></th>{% endif %}
+      </tr></thead>
+      <tbody>
+        {% for entry in table %}
+        <tr>
+          <th scope="row" class="font-semibold">
+            {{ entry.member }}
+            {% if not entry.user %}<div><span class="badge badge-ghost badge-sm">kein Benutzer verknüpft</span></div>{% endif %}
+          </th>
+          {% for row, when in entry.cells %}
+          <td>{% if row %}{% include "compliance/_state_badge.html" %}{% if when %}<div class="text-sm text-base-content/70">{{ when }}</div>{% endif %}{% else %}<span class="text-base-content/50">–</span>{% endif %}</td>
+          {% endfor %}
+          {% if police %}<td>{% if entry.member.pk != own_member_pk %}<a class="btn btn-outline btn-sm" href="{% url 'compliance_record_certificate' entry.member.pk %}" aria-label="Führungszeugnis erfassen für {{ entry.member }}">Führungszeugnis erfassen</a>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="text-base-content/70">{% if only_open %}Keine offenen Punkte.{% else %}Es gibt im Moment keine Übungsleiter.{% endif %}</p>{% endif %}
+</div></section>
+{% endblock %}

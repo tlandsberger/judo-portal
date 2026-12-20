@@ -1,0 +1,28 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ proof.template.name }} prüfen{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'compliance_reviews' %}{% endblock %}
+{% block back_label %}Prüfen{% endblock %}
+{% block heading %}{{ proof.template.name }} prüfen{% endblock %}
+{% block page %}
+<section class="card mb-6 bg-base-100 shadow-sm" aria-labelledby="h-angaben"><div class="card-body gap-2">
+  <h2 class="card-title" id="h-angaben">Angaben</h2>
+  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+    <dt class="text-base-content/70">Übungsleiter</dt><dd>{{ proof.member }}</dd>
+    <dt class="text-base-content/70">Eingereicht</dt><dd>{{ proof.submitted_at|date:"d.m.Y" }}{% if proof.submitted_by_name %} von {{ proof.submitted_by_name }}{% endif %}</dd>
+    <dt class="text-base-content/70">Stand</dt><dd>{{ proof.get_status_display|capfirst }}</dd>
+    {% if proof.issued_on %}<dt class="text-base-content/70">Ausgestellt am</dt><dd>{{ proof.issued_on|date:"d.m.Y" }}</dd>{% endif %}
+    {% if proof.valid_until %}<dt class="text-base-content/70">Gültig bis</dt><dd>{{ proof.valid_until|date:"d.m.Y" }}</dd>{% endif %}
+    {% if proof.note %}<dt class="text-base-content/70">Anmerkung</dt><dd class="whitespace-pre-line">{{ proof.note }}</dd>{% endif %}
+    {% if proof.file %}<dt class="text-base-content/70">Anhang</dt><dd><a class="link" href="{% url 'compliance_file' proof.pk %}">{{ proof.filename|default:"Datei ansehen" }}</a></dd>{% endif %}
+  </dl>
+  {% if first_reviews %}<p class="text-sm text-base-content/70">Schon bestätigt von {% for step in first_reviews %}{{ step.reviewer_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Für das Vier-Augen-Prinzip braucht es eine zweite Person.</p>{% endif %}
+</div></section>
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-pruefung"><div class="card-body gap-4">
+  <h2 class="card-title" id="h-pruefung">Prüfung</h2>
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div><button type="submit" class="btn btn-primary">Prüfung speichern</button></div>
+  </form>
+</div></section>
+{% endblock %}

@@ -235,3 +235,45 @@ def test_review_only_for_deciders(client, trainer, head):
     page = client.get(reverse("claim_review")).content.decode()
     assert "Für diesen Monat sind keine Stunden eingereicht." in page
     assert reverse("claim_review") in client.get(reverse("claim_list")).content.decode()
+
+
+def test_submit_notice_hook_called(client, trainer, monkeypatch):
+    monkeypatch.setattr(services, "_submit_notices", [])
+    seen = []
+
+    def check(member, month):
+        seen.append(month)
+        return f"Hinweis {month.year}"
+
+    services.register_submit_notice(check)
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    login(client, trainer)
+    response = client.post(month_url("billing_submit", month_ago()), follow=True)
+    assert "Hinweis" in response.content.decode()
+    assert seen == [month_ago()]
+
+
+def test_year_total_counts_submitted_and_approved_only(trainer):
+    member = events.own_member(trainer)
+    year = timezone.localdate().year
+    for number, status, amount in [
+        (1, ClaimStatus.SUBMITTED, "10"),
+        (2, ClaimStatus.APPROVED, "20"),
+        (3, ClaimStatus.RETURNED, "40"),
+    ]:
+        Claim.objects.create(
+            member=member,
+            month=timezone.localdate().replace(year=year, month=number, day=1),
+            status=status,
+            submitted_at=timezone.now(),
+            total_amount=Decimal(amount),
+        )
+    Claim.objects.create(
+        member=member,
+        month=timezone.localdate().replace(year=year - 1, month=1, day=1),
+        submitted_at=timezone.now(),
+        total_amount=Decimal("80"),
+    )
+    assert services.year_total(member, year) == Decimal("30")
+    assert services.year_total(member, year + 5) == Decimal("0")
