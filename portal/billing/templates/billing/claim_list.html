@@ -32,8 +32,8 @@
 {% if csv_months %}
 <section class="card mt-6 bg-base-100 shadow-sm" aria-labelledby="h-export"><div class="card-body">
   <h2 class="card-title" id="h-export">Für die Geschäftsstelle</h2>
-  <p class="text-sm text-base-content/70">Alle freigegebenen Abrechnungen eines Monats als CSV, eine Zeile je Übungsleiter.</p>
-  <div class="flex flex-wrap gap-2">{% for m in csv_months %}<a class="btn btn-outline btn-primary btn-sm" href="{% url 'claim_csv' m.year m.month %}"><i class="bi bi-filetype-csv" aria-hidden="true"></i> {{ m|date:"F Y" }}</a>{% endfor %}</div>
+  <p class="text-sm text-base-content/70">Alle freigegebenen Abrechnungen eines Monats als CSV, eine Zeile je Übungsleiter, oder als ZIP mit allen PDFs und der CSV.</p>
+  <ul class="flex flex-col gap-2">{% for m in csv_months %}<li class="flex flex-wrap items-center gap-2"><span class="min-w-32">{{ m|date:"F Y" }}</span><a class="btn btn-outline btn-primary btn-sm" href="{% url 'claim_csv' m.year m.month %}" aria-label="CSV {{ m|date:'F Y' }}"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a><a class="btn btn-outline btn-primary btn-sm" href="{% url 'claim_zip' m.year m.month %}" aria-label="ZIP {{ m|date:'F Y' }}"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> ZIP</a></li>{% endfor %}</ul>
 </div></section>
 {% endif %}
 {% endblock %}
