@@ -291,3 +291,20 @@ def test_overview_query_count_bounded(client, head, django_assert_max_num_querie
         response = client.get(reverse("compliance_overview"))
     assert response.status_code == 200
     assert "Trainer9" in response.content.decode()
+
+
+def test_overview_in_december_short_next_year_column_and_record_in_cell(client, head, member, monkeypatch):
+    """Folgejahr derselben Erklärung nur mit Jahreszahl (voller Name für Screenreader), „Erfassen“ in der Zelle."""
+    from django.utils import timezone
+
+    from portal.compliance.models import Cycle
+
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: date(2026, 12, 15))
+    make_template("Pauschale", marker=Marker.TRAINER_ALLOWANCE, cycle=Cycle.YEARLY)
+    _police()
+    login(client, head)
+    content = client.get(reverse("compliance_overview")).content.decode()
+    assert '<span aria-hidden="true">2027</span><span class="sr-only">Pauschale 2027</span>' in content
+    assert ">Pauschale 2026</th>" in content
+    assert "bald fällig" in content
+    assert content.count(">Erfassen</a>") == 1

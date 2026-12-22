@@ -163,8 +163,10 @@ def _matrix(rows: list[tuple[Member, User | None, list[services.Requirement]]]) 
     ]
 
 
-def _columns(rows: list[tuple[Member, User | None, list[services.Requirement]]]) -> list[tuple[int, int | None, str]]:
-    """Spalten der Übersicht als (Vorlage-ID, Jahr, Beschriftung) in der Reihenfolge der Vorlagen."""
+def _columns(
+    rows: list[tuple[Member, User | None, list[services.Requirement]]],
+) -> list[tuple[int, int | None, str, str]]:
+    """Spalten der Übersicht als (Vorlage-ID, Jahr, Beschriftung, sichtbare Kurzform), sortiert wie die Vorlagen."""
     seen: dict[tuple[int, int | None], str] = {}
     for _member, _user, requirements in rows:
         for requirement in requirements:
@@ -173,7 +175,12 @@ def _columns(rows: list[tuple[Member, User | None, list[services.Requirement]]])
                 seen[key] = (
                     f"{requirement.template.name} {requirement.year}" if requirement.year else requirement.template.name
                 )
-    return [(pk, year, label) for (pk, year), label in seen.items()]
+    columns = [(pk, year, label) for (pk, year), label in seen.items()]
+    # Folgejahr derselben Vorlage direkt daneben: nur die Jahreszahl, damit die Tabelle schmal bleibt
+    return [
+        (pk, year, label, str(year) if index and year and columns[index - 1][0] == pk else label)
+        for index, (pk, year, label) in enumerate(columns)
+    ]
 
 
 @role_required(*MANAGE)
@@ -181,17 +188,18 @@ def compliance_overview(request: HttpRequest) -> HttpResponse:
     only_open = request.GET.get("offen") == "1"
     rows = services.overview_rows()
     columns = _columns(rows)
+    police = Template.objects.filter(marker=Marker.POLICE_CERTIFICATE, is_active=True).first()
+    police_pk = police.pk if police else None
     table = []
     for entry in _matrix(rows):
         if only_open and not entry["open"]:
             continue
         by_key = {(r.template.pk, r.year): r for r in entry["requirements"]}  # type: ignore[attr-defined]
         cells = []
-        for pk, year, _label in columns:
+        for pk, year, _label, _short in columns:
             row = by_key.get((pk, year))
-            cells.append((row, export.state_date(row) if row else ""))
+            cells.append((row, export.state_date(row) if row else "", pk == police_pk))
         table.append({**entry, "cells": cells})
-    police = Template.objects.filter(marker=Marker.POLICE_CERTIFICATE, is_active=True).exists()
     pending = Proof.objects.filter(status__in=services.REVIEWABLE).count()
     member = own_trainer(request)
     return render(
@@ -201,7 +209,6 @@ def compliance_overview(request: HttpRequest) -> HttpResponse:
             "table": table,
             "columns": columns,
             "only_open": only_open,
-            "police": police,
             "pending": pending,
             "own_trainer": member is not None,
             "own_member_pk": member.pk if member is not None else None,

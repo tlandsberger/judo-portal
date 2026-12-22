@@ -22,11 +22,10 @@
   <h2 class="card-title" id="h-stand">Stand</h2>
   {% if table %}
   <div class="overflow-x-auto">
-    <table class="table">
-      <thead class="text-base-content/70"><tr>
-        <th scope="col">Übungsleiter</th>
-        {% for pk, year, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
-        {% if police %}<th scope="col"><span class="sr-only">Aktion</span></th>{% endif %}
+    <table class="table table-sm">
+      <thead class="text-xs text-base-content/70"><tr>
+        <th scope="col" class="whitespace-normal">Übungsleiter</th>
+        {% for pk, year, label, short in columns %}<th scope="col" class="whitespace-normal">{% if short == label %}{{ label }}{% else %}<span aria-hidden="true">{{ short }}</span><span class="sr-only">{{ label }}</span>{% endif %}</th>{% endfor %}
       </tr></thead>
       <tbody>
         {% for entry in table %}
@@ -35,10 +34,10 @@
             {{ entry.member }}
             {% if not entry.user %}<div><span class="badge badge-ghost badge-sm">kein Benutzer verknüpft</span></div>{% endif %}
           </th>
-          {% for row, when in entry.cells %}
-          <td>{% if row %}{% include "compliance/_state_badge.html" %}{% if when %}<div class="text-sm text-base-content/70">{{ when }}</div>{% endif %}{% else %}<span class="text-base-content/50">–</span>{% endif %}</td>
+          {% for row, when, record in entry.cells %}
+          <td>{% if row %}{% include "compliance/_state_badge.html" %}{% if when %}<div class="text-sm text-base-content/70">{{ when }}</div>{% endif %}{% else %}<span class="text-base-content/50">–</span>{% endif %}
+            {% if record and entry.member.pk != own_member_pk %}<div class="mt-1"><a class="btn btn-outline btn-xs" href="{% url 'compliance_record_certificate' entry.member.pk %}" aria-label="Führungszeugnis erfassen für {{ entry.member }}">Erfassen</a></div>{% endif %}</td>
           {% endfor %}
-          {% if police %}<td>{% if entry.member.pk != own_member_pk %}<a class="btn btn-outline btn-sm" href="{% url 'compliance_record_certificate' entry.member.pk %}" aria-label="Führungszeugnis erfassen für {{ entry.member }}">Führungszeugnis erfassen</a>{% endif %}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>

@@ -7,12 +7,12 @@
       {% if row.state == "missing" %}<span class="badge badge-soft badge-error badge-sm">fehlt</span>
       {% elif row.state == "expired" %}<span class="badge badge-soft badge-error badge-sm">abgelaufen</span>
       {% elif row.state == "rejected" %}<span class="badge badge-soft badge-error badge-sm">abgelehnt</span>
-      {% elif row.state == "expiring" %}<span class="badge badge-ghost badge-sm">läuft bald ab</span>
+      {% elif row.state == "expiring" %}<span class="badge badge-ghost badge-sm">{% if row.year %}bald fällig{% else %}läuft bald ab{% endif %}</span>
       {% elif row.state == "pending" %}<span class="badge badge-ghost badge-sm">wird geprüft</span>
       {% elif row.state == "announced" %}<span class="badge badge-ghost badge-sm">angekündigt</span>
       {% else %}<span class="badge badge-ghost badge-sm">in Ordnung</span>{% endif %}
       {% if row.due %}<div class="text-sm text-base-content/70">{% if row.template.kind == "declaration" %}für {{ row.due|date:"Y" }}{% else %}gültig bis {{ row.due|date:"d.m.Y" }}{% endif %}</div>{% endif %}
-      {% if allowance and row.template.marker == "trainer_allowance" %}<div class="text-sm text-base-content/70">Bisher abgerechnet {{ allowance.total|floatformat:"2g" }} € von {{ allowance.limit|floatformat:"2g" }} € ({{ allowance.year }})</div>{% endif %}
+      {% if allowance and row.template.marker == "trainer_allowance" and row.year|default:allowance.year == allowance.year %}<div class="text-sm text-base-content/70">Bisher abgerechnet {{ allowance.total|floatformat:"2g" }} € von {{ allowance.limit|floatformat:"2g" }} € ({{ allowance.year }})</div>{% endif %}
       {% if row.state == "rejected" and row.rejection %}<div class="text-sm">Grund: {{ row.rejection }}</div>{% endif %}
     </div>
     {% if row.state == "missing" or row.state == "expired" or row.state == "rejected" or row.state == "expiring" %}

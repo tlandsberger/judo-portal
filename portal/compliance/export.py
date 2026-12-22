@@ -44,7 +44,7 @@ def _label(template: Template, row: Requirement) -> str:
 
 
 def _cell(row: Requirement) -> str:
-    word = STATE_WORDS.get(row.state, row.state)
+    word = "bald fällig" if row.state == "expiring" and row.year else STATE_WORDS.get(row.state, row.state)
     date_text = state_date(row)
     return f"{word}, {date_text}" if date_text else word
 

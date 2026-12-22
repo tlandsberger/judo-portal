@@ -69,3 +69,13 @@ def test_mine_page_shows_year_total(client, member):
     client.force_login(user)
     page = client.get(reverse("compliance_mine")).content.decode()
     assert "Bisher abgerechnet 0,00 € von 3.300,00 €" in page
+
+
+def test_mine_page_in_december_next_year_due_and_total_once(client, member, monkeypatch):
+    """Im Dezember: Erklärung fürs Folgejahr heißt „bald fällig“, die Summe steht nur beim laufenden Jahr."""
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: date(2026, 12, 15))
+    make_template("Pauschale", marker=Marker.TRAINER_ALLOWANCE, cycle=Cycle.YEARLY)
+    client.force_login(member.links.first().user)
+    page = client.get(reverse("compliance_mine")).content.decode()
+    assert page.count("Bisher abgerechnet") == 1
+    assert "bald fällig" in page and "läuft bald ab" not in page

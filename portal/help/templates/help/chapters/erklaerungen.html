@@ -3,7 +3,7 @@
 
 <h2 id="finden">Wo du es findest</h2>
 <p>Was von dir fehlt, bald abläuft oder abgelehnt wurde, zeigt die Startseite in der Karte mit den offenen Erklärungen und Nachweisen. Die ganze Liste mit deinem Stand und allem, was du bisher abgegeben hast, öffnest du über <strong>Alle anzeigen</strong> oder über die Seite <a href="{% url 'compliance_mine' %}">Erklärungen und Nachweise</a>. Als Übungsleiter zählt, wer die Rolle Übungsleiter hat, in den letzten 12 Monaten an einem nicht abgesagten Termin eine Rolle hatte oder fest in einem laufenden Zeitplan eingeteilt ist. Dein Benutzer muss mit deinem Mitglied verknüpft sein (Verknüpfung „eigenes Profil“).</p>
-<p>Der Stand jeder Zeile heißt <strong>fehlt</strong>, <strong>abgelaufen</strong>, <strong>abgelehnt</strong>, <strong>läuft bald ab</strong>, <strong>wird geprüft</strong>, <strong>angekündigt</strong> oder <strong>in Ordnung</strong>.</p>
+<p>Der Stand jeder Zeile heißt <strong>fehlt</strong>, <strong>abgelaufen</strong>, <strong>abgelehnt</strong>, <strong>läuft bald ab</strong> (bei Nachweisen), <strong>bald fällig</strong> (bei der Erklärung fürs nächste Jahr), <strong>wird geprüft</strong>, <strong>angekündigt</strong> oder <strong>in Ordnung</strong>.</p>
 
 <h2 id="erklaerung">Erklärung abgeben</h2>
 <ol>
@@ -56,7 +56,7 @@
 <p>Bei eingeschaltetem Vier-Augen-Prinzip muss eine zweite Person bestätigen. Das darf nicht dieselbe sein wie bei der ersten Prüfung. Wer einen Nachweis eingereicht hat oder selbst betroffen ist, kann ihn nicht prüfen. Das Vier-Augen-Prinzip braucht mindestens zwei Personen mit der Prüferrolle; sonst warnt dich die Vorlage beim Einschalten.</p>
 
 <h2 id="vermerk">Führungszeugnis-Vermerk direkt erfassen</h2>
-<p>Zeigt dir ein Übungsleiter das Original, ohne es vorher anzukündigen: In der Übersicht steht in der Zeile <strong>Führungszeugnis erfassen</strong>. Trag das Ausstellungsdatum ein und setz das Häkchen <strong>Original eingesehen, kein einschlägiger Eintrag</strong>. Das Zeugnis selbst wird nicht gespeichert. Das geht auch für Übungsleiter ohne verknüpften Benutzer, aber nicht für ausgetretene Mitglieder und nicht für dein eigenes Führungszeugnis.</p>
+<p>Zeigt dir ein Übungsleiter das Original, ohne es vorher anzukündigen: Tippe in der Übersicht in seiner Zeile unter dem Stand des Führungszeugnisses auf <strong>Erfassen</strong>. Trag das Ausstellungsdatum ein und setz das Häkchen <strong>Original eingesehen, kein einschlägiger Eintrag</strong>. Das Zeugnis selbst wird nicht gespeichert. Das geht auch für Übungsleiter ohne verknüpften Benutzer, aber nicht für ausgetretene Mitglieder und nicht für dein eigenes Führungszeugnis.</p>
 
 <h2 id="uebersicht">Übersicht und Excel</h2>
 <p>Die <a href="{% url 'compliance_overview' %}">Übersicht</a> zeigt alle Übungsleiter mit dem Stand je Vorlage. <strong>Nur offene anzeigen</strong> blendet alle aus, bei denen alles in Ordnung ist. Ohne verknüpften Benutzer steht dort <strong>kein Benutzer verknüpft</strong>; diese Übungsleiter können nicht selbst abgeben. Über <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Als Excel exportieren</strong> lädst du die Übersicht als Excel-Datei.</p>
