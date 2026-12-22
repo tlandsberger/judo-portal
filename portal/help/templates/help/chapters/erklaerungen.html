@@ -1,0 +1,77 @@
+{% load help %}
+<p>Der Verein braucht von jedem Übungsleiter einige Erklärungen und Nachweise, zum Beispiel die Erklärung zur Übungsleiterpauschale und ein erweitertes Führungszeugnis. Du erledigst das im Portal; das Portal erinnert dich vor Fristen. Die Texte der Vorlagen (was du erklärst oder vorlegst) stehen im Portal und kommen vom Verein.</p>
+
+<h2 id="finden">Wo du es findest</h2>
+<p>Was von dir fehlt, bald abläuft oder abgelehnt wurde, zeigt die Startseite in der Karte mit den offenen Erklärungen und Nachweisen. Die ganze Liste mit deinem Stand und allem, was du bisher abgegeben hast, öffnest du über <strong>Alle anzeigen</strong> oder über die Seite <a href="{% url 'compliance_mine' %}">Erklärungen und Nachweise</a>. Als Übungsleiter zählt, wer die Rolle Übungsleiter hat, in den letzten 12 Monaten an einem nicht abgesagten Termin eine Rolle hatte oder fest in einem laufenden Zeitplan eingeteilt ist. Dein Benutzer muss mit deinem Mitglied verknüpft sein (Verknüpfung „eigenes Profil“).</p>
+<p>Der Stand jeder Zeile heißt <strong>fehlt</strong>, <strong>abgelaufen</strong>, <strong>abgelehnt</strong>, <strong>läuft bald ab</strong>, <strong>wird geprüft</strong>, <strong>angekündigt</strong> oder <strong>in Ordnung</strong>.</p>
+
+<h2 id="erklaerung">Erklärung abgeben</h2>
+<ol>
+  <li>Bei der Erklärung auf <strong>Erklären</strong> tippen.</li>
+  <li>Den Text lesen und das Häkchen <strong>Ich gebe diese Erklärung ab.</strong> setzen.</li>
+  <li>Absenden. Du bekommst direkt eine Mail als Bestätigung, mit dem Text und dem Zeitpunkt.</li>
+</ol>
+<p>Das Portal hält den genauen Text fest, den du gesehen hast. Ändert der Verein den Text später, bleibt deine Abgabe unverändert. Jährliche Erklärungen gelten für ein Kalenderjahr; ab 1. Dezember kannst du die Erklärung für das Folgejahr abgeben. Wird ein Text wesentlich geändert, musst du neu erklären.</p>
+<p>Bei der Erklärung zur Übungsleiterpauschale steht eine Zeile „Bisher abgerechnet … € von … € (Jahr)“. Sie ist nur eine Information: die Summe deiner eingereichten und freigegebenen Abrechnungen im Kalenderjahr, alle Rollen zusammen, im Vergleich zum Freibetrag. Ob jede Rolle zur Pauschale zählt, klärt der Verein noch; die Zahl ist deshalb ein Anhaltspunkt, keine Steuerauskunft.</p>
+
+<h2 id="nachweis">Nachweis einreichen</h2>
+<ol>
+  <li>Beim Nachweis auf <strong>Nachweis einreichen</strong> tippen.</li>
+  <li><strong>Ausgestellt am</strong> eintragen, wenn verlangt auch <strong>Gültig bis</strong>, und die Datei hochladen (PDF, JPG oder PNG, höchstens 10 MB). Eine <strong>Anmerkung</strong> ist möglich.</li>
+  <li>Absenden. Die Abteilungsleitung prüft den Nachweis; bis dahin steht dort <strong>wird geprüft</strong>.</li>
+</ol>
+<p>Nur die Prüfer und du selbst sehen die Datei. Je nach Vorlage löscht das Portal sie, sobald der Nachweis bestätigt ist. Wird ein Nachweis abgelehnt, bekommst du eine Benachrichtigung mit dem Grund. In der Liste steht der Grund unter dem Eintrag, und du kannst den Nachweis neu einreichen.</p>
+
+<h2 id="fuehrungszeugnis">Führungszeugnis</h2>
+<p>Jeder Übungsleiter braucht ein erweitertes Führungszeugnis. Das Portal speichert davon <strong>keine Kopie und keinen Scan</strong>, auch kein Foto. Es hält nur fest, dass das Original eingesehen wurde, das Ausstellungsdatum und dass kein einschlägiger Eintrag besteht.</p>
+<ol>
+  <li>Tippe bei „Führungszeugnis“ auf <strong>Liegt vor, bitte einsehen</strong>.</li>
+  <li>Zeig das Original einer Person der Abteilungsleitung, zum Beispiel beim Training.</li>
+  <li>Die Person trägt im Portal ein: <strong>Original eingesehen, kein einschlägiger Eintrag</strong> und das Ausstellungsdatum. Danach steht dein Führungszeugnis auf <strong>in Ordnung</strong>.</li>
+</ol>
+<p>Die Abteilungsleitung kann den Vermerk auch direkt erfassen (siehe unten), ohne dass du vorher etwas im Portal tust. Es gibt immer nur einen Vermerk: Ein neuer ersetzt den alten. Ein Führungszeugnis gilt in der Regel 5 Jahre; das Portal erinnert dich rechtzeitig vor dem Ablauf.</p>
+<p>Kann die Abteilungsleitung dein Führungszeugnis nicht bestätigen, löscht das Portal die Ankündigung sofort und speichert keinen Grund. Du bekommst die Nachricht „Dein Führungszeugnis wurde nicht bestätigt. Bitte sprich die Abteilungsleitung an.“ und klärst alles Weitere persönlich.</p>
+
+<h2 id="erinnerungen">Erinnerungen</h2>
+<p>Das Portal erinnert dich einmal am Tag zwischen 9 und 20 Uhr per Push-Benachrichtigung, sonst per Mail: wenn etwas fehlt, abgelaufen ist oder abgelehnt wurde (einmal im Monat, bei einem neuen Stand auch früher) und einige Wochen vor Ablauf eines Nachweises. Die Bestätigung einer Erklärung kommt immer direkt per Mail.</p>
+
+<h2 id="vorlagen">Für die Abteilungsleitung: Vorlagen</h2>
+<p>Unter <a href="{% url 'compliance_overview' %}">Erklärungen und Nachweise</a> (Verwaltung) pflegst du über <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Vorlagen</strong>, was der Verein verlangt. Es gibt zwei Arten: Erklärungen (Übungsleiter geben sie ab) und Nachweise (Übungsleiter reichen sie ein, du prüfst sie).</p>
+<ol>
+  <li>Eine neue Erklärung oder einen neuen Nachweis anlegen, Name und Einstellungen wählen: Turnus oder Gültigkeit, Vorlauf der Erinnerung, bei Nachweisen Anhang, Prüferrolle und Vier-Augen-Prinzip.</li>
+  <li>Mit <strong>Neue Textversion</strong> den Text eintragen. Ohne gültige Textversion verlangt die Vorlage von niemandem etwas.</li>
+  <li>Die Vorlage aktivieren.</li>
+</ol>
+<p><strong>Wichtig:</strong> Die mitgelieferten Vorlagen sind inaktiv und tragen Platzhaltertexte, keine rechtlich geprüften Texte. Hol dir die verbindlichen Texte beim Hauptverein, beim Datenschutzbeauftragten oder beim Steuerberater, trag sie als Textversion ein und aktiviere die Vorlage erst dann.</p>
+<p>Ändert sich ein Text, legst du eine neue Textversion an. Mit <strong>Erneute Abgabe nötig</strong> müssen alle, die schon abgegeben haben, die neue Version noch einmal abgeben; lass das bei Tippfehlern aus. Alte Abgaben behalten ihren Text. Eine Vorlage, die nicht mehr gilt, nimmst du außer Betrieb; Abgaben bleiben erhalten.</p>
+<p>Für das Führungszeugnis und die Übungsleiterpauschale gibt es feste Merkmale im Portal. Das Führungszeugnis hat nie einen Anhang und löst den Hinweis bei der Einteilung aus; die Pauschale löst den Hinweis bei der Abrechnung aus. Je Merkmal kann nur eine Vorlage aktiv sein.</p>
+
+<h2 id="pruefen">Prüfen</h2>
+<ol>
+  <li>Der Knopf <strong>Prüfen</strong> auf der Seite Erklärungen und Nachweise zeigt die Zahl der offenen Nachweise. Du bekommst bei jeder Einreichung und bei jedem angekündigten Führungszeugnis eine Nachricht.</li>
+  <li>Nachweis öffnen, Angaben und Anhang ansehen.</li>
+  <li>Bestätigen oder mit <strong>Grund der Ablehnung</strong> ablehnen. Der Grund ist Pflicht; der Übungsleiter sieht ihn.</li>
+</ol>
+<p>Beim Führungszeugnis gibt es nur <strong>Bestätigen</strong> (mit Ausstellungsdatum und dem Häkchen <strong>Original eingesehen, kein einschlägiger Eintrag</strong>) oder <strong>Nicht bestätigen</strong>. Einen Grund trägst du dort nicht ein: Das Portal löscht die Ankündigung sofort, der Übungsleiter bekommt nur die Bitte, dich anzusprechen. Klärt das persönlich.</p>
+<p>Bei eingeschaltetem Vier-Augen-Prinzip muss eine zweite Person bestätigen. Das darf nicht dieselbe sein wie bei der ersten Prüfung. Wer einen Nachweis eingereicht hat oder selbst betroffen ist, kann ihn nicht prüfen. Das Vier-Augen-Prinzip braucht mindestens zwei Personen mit der Prüferrolle; sonst warnt dich die Vorlage beim Einschalten.</p>
+
+<h2 id="vermerk">Führungszeugnis-Vermerk direkt erfassen</h2>
+<p>Zeigt dir ein Übungsleiter das Original, ohne es vorher anzukündigen: In der Übersicht steht in der Zeile <strong>Führungszeugnis erfassen</strong>. Trag das Ausstellungsdatum ein und setz das Häkchen <strong>Original eingesehen, kein einschlägiger Eintrag</strong>. Das Zeugnis selbst wird nicht gespeichert. Das geht auch für Übungsleiter ohne verknüpften Benutzer, aber nicht für ausgetretene Mitglieder und nicht für dein eigenes Führungszeugnis.</p>
+
+<h2 id="uebersicht">Übersicht und Excel</h2>
+<p>Die <a href="{% url 'compliance_overview' %}">Übersicht</a> zeigt alle Übungsleiter mit dem Stand je Vorlage. <strong>Nur offene anzeigen</strong> blendet alle aus, bei denen alles in Ordnung ist. Ohne verknüpften Benutzer steht dort <strong>kein Benutzer verknüpft</strong>; diese Übungsleiter können nicht selbst abgeben. Über <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Als Excel exportieren</strong> lädst du die Übersicht als Excel-Datei.</p>
+<p>Jeden Woche schickt dir das Portal eine Sammelnachricht über offene Prüfungen und Abgelaufenes, wenn es etwas gibt.</p>
+
+<h2 id="hinweise">Hinweise bei Einteilung und Abrechnung</h2>
+<ul>
+  <li><strong>Einteilung:</strong> Teilst du ein Mitglied ohne gültiges Führungszeugnis als Übungsleiter ein (Termin oder Zeitplan), erscheint ein Hinweis. Die Einteilung geht trotzdem.</li>
+  <li><strong>Abrechnung:</strong> Reicht ein Übungsleiter einen Monat ein und die Erklärung zur Übungsleiterpauschale fehlt für das Jahr, erscheint ein Hinweis. Das Einreichen geht trotzdem.</li>
+</ul>
+
+<h2 id="fristen">Fristen und Löschen</h2>
+<ul>
+  <li><strong>Führungszeugnis-Vermerk:</strong> höchstens einer; wird ein neuer bestätigt, löscht das Portal den alten sofort. Alle Vermerke werden 3 Monate nach dem Ende der Tätigkeit als Übungsleiter gelöscht. Wird die Person wieder Übungsleiter, entfällt die Löschung.</li>
+  <li><strong>Anhänge</strong> löscht das Portal nach der Bestätigung, wenn die Vorlage das vorsieht.</li>
+  <li><strong>Erklärungen zur Pauschale</strong> bleiben 10 Jahre nach Ablauf des Bezugsjahres, andere Erklärungen und abgelaufene Nachweise 3 Jahre, danach löscht sie das Portal automatisch.</li>
+  <li>Wird ein Mitglied gelöscht, gehen auch seine Erklärungen und Nachweise mit. Die steuerliche Aufbewahrung der Pauschale liegt wie bei den Abrechnungen beim Kassenwart, nicht im Portal.</li>
+</ul>

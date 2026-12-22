@@ -64,6 +64,10 @@ _locks: list[LockCheck] = []
 # Weitere Voraussetzungen für eine Rolle aus anderen Apps (z. B. Stundensatz aus ``billing``): Grund oder ``None``.
 RoleCheck = Callable[[Member, "ParticipantRole", date], str | None]
 _role_checks: list[RoleCheck] = []
+# Hinweise (kein Hindernis), wenn jemand als Übungsleiter eingeteilt wird, z. B. fehlendes Führungszeugnis aus
+# ``portal.compliance``: Text oder ``None``.
+TeamNotice = Callable[[Member], str | None]
+_team_notices: list[TeamNotice] = []
 
 
 def _when(occurrence: Occurrence) -> str:
@@ -146,6 +150,16 @@ def user_may_take(user: User | None, role: ParticipantRole) -> bool:
 def register_role_check(check: RoleCheck) -> None:
     if check not in _role_checks:
         _role_checks.append(check)
+
+
+def register_team_notice(check: TeamNotice) -> None:
+    if check not in _team_notices:
+        _team_notices.append(check)
+
+
+def team_notices(member: Member) -> list[str]:
+    """Hinweise zu einem Mitglied, das als Übungsleiter eingeteilt wurde (leer, wenn nichts auffällt)."""
+    return [text for check in _team_notices if (text := check(member))]
 
 
 def role_unavailable(member: Member, role: ParticipantRole, event: Event, day: date | None = None) -> str | None:

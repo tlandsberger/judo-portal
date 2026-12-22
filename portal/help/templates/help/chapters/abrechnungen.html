@@ -14,7 +14,7 @@
 <ol>
   <li>Unter <a href="{% url 'claim_list' %}">Abrechnungen</a> stehen eingereichte oben unter <strong>Zu prüfen</strong>. Du bekommst bei jeder Einreichung eine Nachricht.</li>
   <li>Abrechnung öffnen, Zeilen prüfen.</li>
-  <li><strong>Freigeben</strong> – oder mit einer Rückmeldung <strong>Zurückgeben</strong>. Der Übungsleiter wird benachrichtigt.</li>
+  <li><strong>Freigeben</strong> – oder mit einer Rückmeldung <strong>Zurückgeben</strong>. Der Übungsleiter wird benachrichtigt; bei der Freigabe bekommt er das PDF per E-Mail, nach einer Reklamation das korrigierte.</li>
 </ol>
 <h3 id="pruefansicht">Prüfansicht</h3>
 <p>Die <a href="{% url 'claim_review' %}">Prüfansicht</a> (Knopf bei <strong>Zu prüfen</strong> oder <strong><i class="bi bi-three-dots-vertical" aria-hidden="true"></i> Weitere Aktionen</strong> → <strong>Prüfansicht</strong>) zeigt alle eingereichten Stunden eines Monats über alle Übungsleiter, nach Termin sortiert: je Termin, wer mit welcher Rolle wie viele Minuten abrechnet. So siehst du schnell, ob die Abrechnungen zusammenpassen. Markiert sind abgesagte Termine und Stunden, die länger sind als der Termin. Über <strong>Abrechnungen</strong> wählst du, ob auch schon freigegebene Abrechnungen erscheinen.</p>
@@ -26,4 +26,5 @@
 <ul>
   <li><strong>PDF</strong> je freigegebener Abrechnung als Tätigkeitsnachweis nach der Vorlage des Vereins. Wer im Monat in mehreren Rollen tätig war (etwa als Trainer und als Co-Trainer), bekommt je Rolle eine eigene Seite mit Stundensatz, Gesamtstunden und Vergütung, alles in einer Datei. Einreichen und Freigabe im Portal stehen mit Datum an der Stelle der Unterschriften.</li>
   <li><strong>CSV</strong> je Monat mit allen freigegebenen Abrechnungen, eine Zeile je Übungsleiter. Die Spalten „Korrigiert“ und „Ersetzt Freigabe vom“ zeigen reklamierte und neu freigegebene Abrechnungen.</li>
+  <li><strong>ZIP</strong> je Monat mit den PDFs aller freigegebenen Abrechnungen und der CSV, alles in einer Datei. Noch nicht freigegebene Abrechnungen fehlen darin.</li>
 </ul>

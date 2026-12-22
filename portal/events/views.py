@@ -475,7 +475,13 @@ def occurrence_team(request: HttpRequest, pk: int) -> HttpResponse:
         messages.error(request, str(error))
     else:
         messages.success(request, f"{member.display_name} ist als {role.name} eingetragen.")
+        _warn_team_notices(request, member)
     return redirect("occurrence_detail", pk=pk)
+
+
+def _warn_team_notices(request: HttpRequest, member: Member) -> None:
+    for text in services.team_notices(member):
+        messages.warning(request, text)
 
 
 def _team_participation(request: HttpRequest, pk: int, participation_pk: int) -> tuple[Participation, bool]:
@@ -546,6 +552,7 @@ def occurrence_hand_over(request: HttpRequest, pk: int, participation_pk: int) -
             form.add_error("member", str(error))
         else:
             messages.success(request, f"Übertragen: {substitute.display_name} übernimmt und bekommt eine Nachricht.")
+            _warn_team_notices(request, substitute)
             return redirect(_next(request, occurrence))
     return render(
         request,
@@ -581,6 +588,7 @@ def occurrence_take_over(request: HttpRequest, pk: int, participation_pk: int) -
         messages.error(request, str(error))
     else:
         messages.success(request, f"Du vertrittst {participation.person.display_name} als {participation.role.name}.")
+        _warn_team_notices(request, member)
     return redirect(_next(request, participation.occurrence))
 
 
@@ -955,6 +963,7 @@ def schedule_team(request: HttpRequest, pk: int, schedule_pk: int) -> HttpRespon
             else:
                 text = "kommende Termine übernehmen sie."
             messages.success(request, f"Feste Übungsleiter für „{schedule}“ gespeichert; {text}")
+            _warn_team_notices(request, form.cleaned_data["member"])
     return redirect("event_detail", pk=pk)
 
 

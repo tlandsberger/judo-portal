@@ -1,0 +1,29 @@
+{% extends "layouts/page.html" %}
+{% block title %}Erklärungen und Nachweise{% endblock %}
+{% block heading %}Erklärungen und Nachweise{% endblock %}
+{% block intro %}Was der Verein von dir als Übungsleiter braucht und wie der Stand ist.{% endblock %}
+{% block page %}
+<section class="card mb-6 bg-base-100 shadow-sm" aria-labelledby="h-stand"><div class="card-body">
+  <h2 class="card-title" id="h-stand">Stand</h2>
+  {% if rows %}{% include "compliance/_requirements.html" %}{% else %}<p class="text-base-content/70">Im Moment verlangen wir nichts von dir.</p>{% endif %}
+</div></section>
+<section class="card bg-base-100 shadow-sm" aria-labelledby="h-verlauf"><div class="card-body">
+  <h2 class="card-title" id="h-verlauf">Bisher abgegeben</h2>
+  {% if history %}
+  <ul class="list">
+    {% for kind, item, when in history %}
+    <li class="list-row items-center px-0">
+      <div class="list-col-grow">
+        <span class="font-semibold">{{ item.template.name }}{% if kind == "statement" and item.year %} {{ item.year }}{% endif %}</span>
+        <div class="text-sm text-base-content/70">
+          {% if kind == "statement" %}Erklärung, Version {{ item.version.number }}{% else %}Nachweis, {{ item.get_status_display }}{% if item.valid_until %}, gültig bis {{ item.valid_until|date:"d.m.Y" }}{% endif %}{% endif %}
+          · {{ when|date:"d.m.Y" }}
+        </div>
+      </div>
+      {% if kind == "proof" and item.file %}<a class="btn btn-outline btn-sm" href="{% url 'compliance_file' item.pk %}">Datei ansehen</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-base-content/70">Noch nichts abgegeben.</p>{% endif %}
+</div></section>
+{% endblock %}

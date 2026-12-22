@@ -1,7 +1,7 @@
 # Image des Vereinsportals: ein Container mit App, Anmeldung und SQLite (Datenverzeichnis /data als Volume).
 
 # Frontend: Icons und htmx aus npm kopieren, CSS mit Tailwind und DaisyUI bauen (liest die Templates nach Klassen)
-FROM node:26.15.0-alpine AS assets
+FROM node:26.15.1-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
@@ -11,7 +11,7 @@ COPY portal portal
 RUN npm run vendor
 
 FROM python:3.15.3-slim AS app
-COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \

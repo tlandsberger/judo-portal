@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN_STATE, expectNoA11yViolations, freshNotificationPermission } from "./helpers";
+import { ADMIN_STATE, acceptInvitation, expectNoA11yViolations, freshNotificationPermission, loginWithPassword, moreAction, setPassword } from "./helpers";
 
 const pages = [
   { path: "/", heading: /^Hallo/ },
@@ -28,6 +28,9 @@ const pages = [
   { path: "/protokoll/", heading: "Protokoll" },
   { path: "/meine-daten/auskunft/", heading: "Datenauskunft (Art. 15 DSGVO)" },
   { path: "/zugang/loeschen/", heading: "Meinen Zugang löschen" },
+  { path: "/erklaerungen/uebersicht/", heading: "Erklärungen und Nachweise" },
+  { path: "/erklaerungen/pruefen/", heading: "Prüfen" },
+  { path: "/erklaerungen/vorlagen/", heading: "Vorlagen" },
   { path: "/hilfe/", heading: "Hilfe" },
   { path: "/hilfe/erste-schritte/", heading: "Erste Schritte" },
   { path: "/hilfe/veranstaltungen/", heading: "Veranstaltungen planen" },
@@ -231,3 +234,81 @@ for (const scheme of ["light", "dark"] as const) {
     await context.close();
   });
 }
+
+test("Erklärungen und Nachweise: Seiten der Übungsleiter und Vorlagen sind barrierefrei", async ({ browser }) => {
+  const trainer = { email: "pia@test.local", password: "Sicher-Pia-24680" };
+  const admin = await (await browser.newContext({ storageState: ADMIN_STATE })).newPage();
+
+  // Übungsleiterin mit eigenem Mitgliedsprofil
+  await admin.goto("/verwaltung/benutzer/einladen/");
+  await admin.getByLabel("E-Mail").fill(trainer.email);
+  await admin.getByLabel("Vorname").fill("Pia");
+  await admin.getByLabel("Nachname").fill("Pauli");
+  await admin.getByLabel("Übungsleiter").check();
+  await admin.getByRole("button", { name: "Einladung senden" }).click();
+  const trainerContext = await browser.newContext();
+  const page = await trainerContext.newPage();
+  await acceptInvitation(page, trainer.email);
+  await setPassword(page, trainer.password);
+  await admin.goto("/mitglieder/neu/");
+  await admin.getByLabel("Vorname").fill("Pia");
+  await admin.getByLabel("Nachname").fill("Pauli");
+  await admin.getByLabel("Geburtsdatum").fill("1990-06-01");
+  await admin.getByRole("button", { name: "Speichern" }).click();
+  await admin.getByLabel("Pia selbst").check();
+  await admin.getByLabel("E-Mail").fill(trainer.email);
+  await admin.getByRole("button", { name: "Zugang geben" }).click();
+  await expect(admin.getByText(`Eigenes Profil · ${trainer.email}`)).toBeVisible();
+
+  // Die mitgelieferten Vorlagen sind inaktiv: zwei davon (mit Textversion) aktivieren
+  const names = ["Ehrenkodex / Selbstverpflichtung", "Erste-Hilfe-Kurs"];
+  const setActive = async (active: boolean) => {
+    for (const name of names) {
+      await admin.goto("/erklaerungen/vorlagen/");
+      await admin.getByRole("link", { name, exact: true }).click();
+      await admin.getByLabel("Aktiv").setChecked(active);
+      await admin.getByRole("button", { name: "Speichern" }).click();
+      await expect(admin.getByText(`Die Vorlage „${name}“ ist gespeichert.`)).toBeVisible();
+    }
+  };
+  await setActive(true);
+  try {
+    for (const scheme of ["light", "dark"] as const) {
+      const context = await browser.newContext({ colorScheme: scheme });
+      const p = await context.newPage();
+      await loginWithPassword(p, trainer.email, trainer.password);
+      await p.goto("/erklaerungen/");
+      await expect(p.getByRole("heading", { level: 1, name: "Erklärungen und Nachweise" })).toBeVisible();
+      await expectNoA11yViolations(p);
+      await p.getByRole("link", { name: /Ehrenkodex/ }).first().click();
+      await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectNoA11yViolations(p);
+      await p.goto("/erklaerungen/");
+      await p.getByRole("link", { name: /Erste-Hilfe-Kurs/ }).first().click();
+      await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectNoA11yViolations(p);
+      await context.close();
+
+      const adminContext = await browser.newContext({ storageState: ADMIN_STATE, colorScheme: scheme });
+      const a = await adminContext.newPage();
+      await a.goto("/erklaerungen/vorlagen/");
+      await a.getByRole("link", { name: "Erste-Hilfe-Kurs", exact: true }).click();
+      await expect(a.getByRole("heading", { level: 1, name: "Erste-Hilfe-Kurs" })).toBeVisible();
+      await expectNoA11yViolations(a);
+      await a.getByRole("link", { name: "Neue Textversion" }).click();
+      await expect(a.getByRole("heading", { level: 1, name: "Neue Textversion" })).toBeVisible();
+      await expectNoA11yViolations(a);
+      await adminContext.close();
+    }
+  } finally {
+    await setActive(false);
+    // Aufräumen: die Übungsleiterin soll andere Tests (Mitgliederliste, Referenzbilder) nicht beeinflussen
+    await admin.goto("/mitglieder/");
+    await admin.getByRole("link", { name: "Pauli, Pia" }).click();
+    await moreAction(admin, "link", "Mitglied löschen");
+    await admin.getByRole("button", { name: "Endgültig löschen" }).click();
+    await admin.getByLabel("Ich habe verstanden, dass die Daten endgültig gelöscht werden.").check();
+    await admin.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(admin.getByText("Pia Pauli ist gelöscht.")).toBeVisible();
+  }
+});

@@ -6,6 +6,7 @@ Monats: Erinnerung an den Vormonat und an den Monat, dessen Frist am 5. endet.
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,8 @@ from portal.notifications import services as notifications
 
 if TYPE_CHECKING:
     from .models import Claim
+
+logger = logging.getLogger(__name__)
 
 REMIND_DAY = 1
 REMIND_HOUR = 9
@@ -45,11 +48,18 @@ def submitted(claim: Claim) -> None:
 
 
 def decided(claim: Claim, *, reopened: bool = False) -> None:
+    """Bei Freigabe die Mail mit dem PDF direkt, dazu nur noch die Push-Benachrichtigung (ADR 0038). Geht die
+    Abrechnung an den Übungsleiter zurück, wie alles Tägliche über ``notify``."""
     user = events.member_user(claim.member)
     if user is None or claim.decided_at is None:
         return
+    url = reverse("billing_month", args=[claim.month.year, claim.month.month])
+    mail_fallback = True
     if claim.status == "approved":
         title, body = f"Freigegeben: {claim.month_label}", f"Deine Abrechnung für {claim.month_label} ist freigegeben."
+        mail_fallback = not _mail_pdf(user, claim, url)
+        if not mail_fallback and not notifications.has_push_notifications(user):
+            return
     else:
         title = f"Zurückgegeben: {claim.month_label}"
         already = "schon freigegebene " if reopened else ""
@@ -60,8 +70,28 @@ def decided(claim: Claim, *, reopened: bool = False) -> None:
         kind="claim_decided",
         title=title,
         body=body,
-        url=reverse("billing_month", args=[claim.month.year, claim.month.month]),
+        url=url,
+        mail_fallback=mail_fallback,
     )
+
+
+def _mail_pdf(user: User, claim: Claim, url: str) -> bool:
+    """Schickt das PDF der freigegebenen Abrechnung; ein Fehler beim Versand macht die Freigabe nicht rückgängig."""
+    from . import export, pdf
+
+    try:
+        notifications.send_mail(
+            user,
+            f"Freigegeben: Abrechnung {claim.month_label}",
+            f"Deine Abrechnung für {claim.month_label} ist freigegeben. Im Anhang findest du den Tätigkeitsnachweis "
+            "als PDF.",
+            url,
+            attachments=[(export.pdf_name(claim), pdf.render(claim), "application/pdf")],
+        )
+    except Exception:
+        logger.exception("PDF der Abrechnung %s nicht verschickt", claim.pk)
+        return False
+    return True
 
 
 def remind(today: date | None = None) -> None:

@@ -108,9 +108,11 @@ def notify(
     body: str,
     url: str,
     actions: Iterable[Action] = (),
+    mail_fallback: bool = True,
 ) -> bool:
     """Benachrichtigt einmal je ``key``: als Push-Benachrichtigung, wenn ein Gerät sie annimmt, sonst per Mail.
 
+    Mit ``mail_fallback=False`` nur als Push-Benachrichtigung, etwa wenn die Fach-App selbst schon eine Mail schickt.
     Gibt ``False`` zurück, wenn der Schlüssel schon vergeben war. Verschickt wird nach dem Commit.
     """
     if not user.is_active:
@@ -121,11 +123,11 @@ def notify(
     except IntegrityError:
         return False
     action_list = list(actions)
-    transaction.on_commit(lambda: _deliver(record, body, url, action_list))
+    transaction.on_commit(lambda: _deliver(record, body, url, action_list, mail_fallback))
     return True
 
 
-def _deliver(record: SentNotification, body: str, url: str, actions: list[Action]) -> None:
+def _deliver(record: SentNotification, body: str, url: str, actions: list[Action], mail_fallback: bool = True) -> None:
     user = record.user
     payload = {
         "title": record.title,
@@ -142,6 +144,8 @@ def _deliver(record: SentNotification, body: str, url: str, actions: list[Action
     urgency = "high" if record.kind in URGENT_KINDS else "normal"
     channel = Channel.PUSH_NOTIFICATION if send_push_notifications(user, payload, urgency) else Channel.MAIL
     if channel == Channel.MAIL:
+        if not mail_fallback:
+            return
         send_mail(user, record.title, body, url)
     SentNotification.objects.filter(pk=record.pk).update(channel=channel)
 
@@ -187,7 +191,8 @@ def send_push_notification(
     return True
 
 
-def send_mail(user: User, title: str, body: str, url: str) -> None:
+def send_mail(user: User, title: str, body: str, url: str, attachments: Iterable[tuple[str, bytes, str]] = ()) -> None:
+    """Mail mit den Vorlagen der Benachrichtigungen; ``attachments`` als (Dateiname, Inhalt, MIME-Typ)."""
     context = {"user": user, "title": title, "body": body, "url": _absolute(url), "base_url": settings.BASE_URL}
     message = EmailMultiAlternatives(
         subject=settings.EMAIL_SUBJECT_PREFIX + title,
@@ -195,6 +200,8 @@ def send_mail(user: User, title: str, body: str, url: str) -> None:
         to=[user.email],
     )
     message.attach_alternative(render_to_string("notifications/email/notification.html", context), "text/html")
+    for name, content, mimetype in attachments:
+        message.attach(name, content, mimetype)
     message.send()
 
 

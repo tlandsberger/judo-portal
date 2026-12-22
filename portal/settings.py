@@ -5,6 +5,7 @@ Ohne Variablen startet eine lokale Entwicklungsumgebung (DEBUG, SQLite unter ./d
 """
 
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -51,6 +52,7 @@ INSTALLED_APPS = [
     "portal.events",
     "portal.tournament",
     "portal.billing",
+    "portal.compliance",
     "portal.notifications",
     "portal.privacy",
     "portal.assistant",
@@ -108,6 +110,7 @@ TEMPLATES = [
                 "portal.members.context_processors.members",
                 "portal.events.context_processors.events",
                 "portal.billing.context_processors.billing",
+                "portal.compliance.context_processors.compliance",
                 "portal.assistant.context_processors.assistant",
             ],
         },
@@ -131,6 +134,8 @@ DATABASES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 BACKUP_DIR = DATA_DIR / "backups"
+# Freibetrag der Übungsleiterpauschale je Jahr (Hinweis in der Abrechnung)
+TRAINER_ALLOWANCE_LIMIT = Decimal(env("TRAINER_ALLOWANCE_LIMIT", "3300") or "3300")
 BACKUP_KEEP_DAYS = int(env("BACKUP_KEEP_DAYS", "14") or 14)
 BACKUP_HOUR = int(env("BACKUP_HOUR", "2") or 2)
 

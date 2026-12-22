@@ -246,3 +246,71 @@ def test_absent_blocked_in_submitted_month(trainer):
         events.withdraw(shift, trainer)
     with pytest.raises(RegistrationError, match="eingereicht"):
         events.cancel_after(shift.occurrence, trainer)
+
+
+def approved(trainer, head, run_on_commit):
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    claim = services.submit(events.own_member(trainer), month_ago(), trainer)
+    mail.outbox.clear()
+    run_on_commit(services.approve, claim, head)
+    return claim
+
+
+def test_approval_mails_pdf(trainer, head, run_on_commit):
+    from portal.notifications.models import SentNotification
+
+    claim = approved(trainer, head, run_on_commit)
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.to == [trainer.email]
+    assert message.subject.endswith(f"Freigegeben: Abrechnung {claim.month_label}")
+    name, content, mimetype = message.attachments[0]
+    assert name == f"abrechnung-{claim.month:%Y-%m}-trainer.pdf"
+    assert mimetype == "application/pdf" and content.startswith(b"%PDF")
+    assert not SentNotification.objects.filter(kind="claim_decided").exists()  # keine zweite Mail
+
+
+def test_approval_with_push_sends_push_and_one_mail(trainer, head, run_on_commit, monkeypatch):
+    from portal.notifications import services as notifications
+    from portal.notifications.models import Channel, SentNotification
+
+    pushed = []
+    monkeypatch.setattr(notifications, "has_push_notifications", lambda user: True)
+    monkeypatch.setattr(
+        notifications, "send_push_notifications", lambda user, payload, urgency: pushed.append(1) or True
+    )
+    approved(trainer, head, run_on_commit)
+    assert len(mail.outbox) == 1 and mail.outbox[0].attachments
+    assert pushed == [1]
+    assert SentNotification.objects.get(kind="claim_decided").channel == Channel.PUSH_NOTIFICATION
+
+
+def test_approval_mail_failure_keeps_approval(trainer, head, run_on_commit, monkeypatch):
+    from portal.notifications import services as notifications
+
+    real = notifications.send_mail
+
+    def broken(user, title, body, url, attachments=()):
+        if attachments:
+            raise OSError("SMTP weg")
+        real(user, title, body, url)
+
+    monkeypatch.setattr(notifications, "send_mail", broken)
+    claim = approved(trainer, head, run_on_commit)
+    claim.refresh_from_db()
+    assert claim.status == ClaimStatus.APPROVED
+    assert len(mail.outbox) == 1 and not mail.outbox[0].attachments  # Benachrichtigung wie bisher
+
+
+def test_no_mail_without_user(trainer, head, run_on_commit):
+    from portal.members.models import MemberLink
+
+    member = events.own_member(trainer)
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    claim = services.submit(member, month_ago(), trainer)
+    MemberLink.objects.filter(member=member).delete()
+    mail.outbox.clear()
+    run_on_commit(services.approve, claim, head)
+    assert mail.outbox == []

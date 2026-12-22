@@ -235,3 +235,87 @@ def test_review_only_for_deciders(client, trainer, head):
     page = client.get(reverse("claim_review")).content.decode()
     assert "Für diesen Monat sind keine Stunden eingereicht." in page
     assert reverse("claim_review") in client.get(reverse("claim_list")).content.decode()
+
+
+def test_submit_notice_hook_called(client, trainer, monkeypatch):
+    monkeypatch.setattr(services, "_submit_notices", [])
+    seen = []
+
+    def check(member, month):
+        seen.append(month)
+        return f"Hinweis {month.year}"
+
+    services.register_submit_notice(check)
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    login(client, trainer)
+    response = client.post(month_url("billing_submit", month_ago()), follow=True)
+    assert "Hinweis" in response.content.decode()
+    assert seen == [month_ago()]
+
+
+def test_year_total_counts_submitted_and_approved_only(trainer):
+    member = events.own_member(trainer)
+    year = timezone.localdate().year
+    for number, status, amount in [
+        (1, ClaimStatus.SUBMITTED, "10"),
+        (2, ClaimStatus.APPROVED, "20"),
+        (3, ClaimStatus.RETURNED, "40"),
+    ]:
+        Claim.objects.create(
+            member=member,
+            month=timezone.localdate().replace(year=year, month=number, day=1),
+            status=status,
+            submitted_at=timezone.now(),
+            total_amount=Decimal(amount),
+        )
+    Claim.objects.create(
+        member=member,
+        month=timezone.localdate().replace(year=year - 1, month=1, day=1),
+        submitted_at=timezone.now(),
+        total_amount=Decimal("80"),
+    )
+    assert services.year_total(member, year) == Decimal("30")
+    assert services.year_total(member, year + 5) == Decimal("0")
+
+
+def approve_both(trainer, other_trainer, head):
+    for user in (trainer, other_trainer):
+        set_rate(user)
+        make_shift(user, month_ago() + timedelta(days=2))
+        services.approve(services.submit(events.own_member(user), month_ago(), user), head)
+
+
+def test_zip_contains_pdfs_and_csv(client, trainer, other_trainer, head):
+    import io
+    import zipfile
+
+    from portal.billing import export
+
+    approve_both(trainer, other_trainer, head)
+    login(client, head)
+    assert "ZIP" in client.get(reverse("claim_list")).content.decode()
+    response = client.get(month_url("claim_zip", month_ago()))
+    assert response["Content-Type"] == "application/zip"
+    archive = zipfile.ZipFile(io.BytesIO(response.content))
+    month = f"{month_ago():%Y-%m}"
+    # beide heißen Trainer mit Nachnamen: der zweite Name bekommt eine Nummer
+    assert sorted(archive.namelist()) == [
+        f"abrechnung-{month}-trainer-2.pdf",
+        f"abrechnung-{month}-trainer.pdf",
+        f"abrechnung-{month}.csv",
+    ]
+    assert archive.read(f"abrechnung-{month}.csv").decode("utf-8") == export.month_csv(month_ago())
+    assert archive.read(f"abrechnung-{month}-trainer.pdf").startswith(b"%PDF")
+
+
+def test_zip_rights_and_empty_month(client, trainer, head):
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    claim = services.submit(events.own_member(trainer), month_ago(), trainer)
+    login(client, trainer)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 403
+    login(client, head)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 404  # nur eingereicht
+    services.approve(claim, head)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 200

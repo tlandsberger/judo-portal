@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
 
 env:
-  PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.0-noble
+  PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.1-noble
 
 jobs:
   checks:
@@ -107,7 +107,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.15.0
+          node-version: 26.15.1
           cache: npm
 
       - run: npm ci

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% load events billing navigation %}
+{% load events billing navigation compliance %}
 {% block title %}Start{% endblock %}
 {% block content %}
-{% open_confirmations user as open_hours %}{% pending_claims_count user as open_claims %}
+{% open_confirmations user as open_hours %}{% open_requirements user as open_compliance %}{% pending_claims_count user as open_claims %}
 <header class="mb-6">
   <h1 class="text-3xl font-bold">{{ user.greeting }}</h1>
   {% if open_claims %}
@@ -25,6 +25,15 @@
   </div>
   <p class="text-sm text-base-content/70">Vergangene Termine, bei denen du als Übungsleiter eingeteilt warst. Abgerechnet wird nur, was du bestätigst.</p>
   {% include "billing/_unconfirmed.html" with rows=open_hours|slice:":5" editable=True %}
+</div></section>
+{% endif %}
+{% if open_compliance %}
+<section class="card mb-8 bg-base-100 shadow-sm" aria-labelledby="h-erklaerungen"><div class="card-body">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="card-title" id="h-erklaerungen">Offene Erklärungen und Nachweise</h2>
+    <a class="link link-hover text-sm" href="{% url 'compliance_mine' %}">{% if open_compliance|length > 5 %}Alle {{ open_compliance|length }} anzeigen{% else %}Alle anzeigen{% endif %}</a>
+  </div>
+  {% include "compliance/_requirements.html" with rows=open_compliance|slice:":5" %}
 </div></section>
 {% endif %}
 {% next_dates user as next %}

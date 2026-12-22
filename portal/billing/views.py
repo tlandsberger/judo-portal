@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -10,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import formats, timezone
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from portal.accounts.models import User
@@ -18,7 +17,7 @@ from portal.core import audit
 from portal.events import services as events
 from portal.members.models import Member
 
-from . import pdf, services
+from . import export, pdf, services
 from .forms import ClaimFilterForm, RateForm, ReviewFilterForm, SendBackForm
 from .models import Claim, ClaimStatus, Rate
 from .services import BillingError
@@ -91,6 +90,8 @@ def billing_submit(request: HttpRequest, year: int, month: int) -> HttpResponse:
         messages.error(request, str(error))
     else:
         messages.success(request, f"{claim.month_label} ist eingereicht.")
+        for text in services.submit_notices(member, claim.month):
+            messages.warning(request, text)
     return redirect("billing_month", year=year, month=month)
 
 
@@ -220,9 +221,8 @@ def claim_pdf(request: HttpRequest, pk: int) -> HttpResponse:
     claim = _claim(request, pk)
     if claim.status != ClaimStatus.APPROVED:
         raise Http404
-    name = f"abrechnung-{claim.month:%Y-%m}-{claim.member.last_name.lower()}.pdf"
     response = HttpResponse(pdf.render(claim), content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    response["Content-Disposition"] = f'attachment; filename="{export.pdf_name(claim)}"'
     return response
 
 
@@ -231,39 +231,21 @@ def claim_csv(request: HttpRequest, year: int, month: int) -> HttpResponse:
     """Alle freigegebenen Abrechnungen eines Monats für die Geschäftsstelle (Semikolon, Excel-tauglich)."""
     _decider(request)
     day = _month(year, month)
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="abrechnung-{day:%Y-%m}.csv"'
-    response.write("﻿")
-    writer = csv.writer(response, delimiter=";", lineterminator="\r\n")
-    writer.writerow(
-        [
-            "Monat",
-            "Nachname",
-            "Vorname",
-            "Mitgliedsnummer",
-            "Stunden",
-            "Betrag (€)",
-            "Freigegeben am",
-            "Verspätet",
-            "Korrigiert",  # neue Spalten hinten, damit bestehende Auswertungen weiter passen
-            "Ersetzt Freigabe vom",
-        ]
-    )
-    for claim in services.approved_for_month(day):
-        writer.writerow(
-            [
-                f"{day:%m/%Y}",
-                claim.member.last_name,
-                claim.member.first_name,
-                claim.member.member_number or "",
-                formats.number_format(claim.hours, 2),
-                formats.number_format(claim.total_amount, 2),
-                formats.date_format(timezone.localtime(claim.decided_at), "d.m.Y") if claim.decided_at else "",
-                "ja" if claim.is_late else "nein",
-                "ja" if claim.is_corrected else "nein",
-                formats.date_format(timezone.localtime(claim.corrected_from), "d.m.Y") if claim.corrected_from else "",
-            ]
-        )
+    response = HttpResponse(export.month_csv(day), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{export.csv_name(day)}"'
+    return response
+
+
+@login_required
+def claim_zip(request: HttpRequest, year: int, month: int) -> HttpResponse:
+    """Alle PDFs der freigegebenen Abrechnungen eines Monats und die CSV in einer Datei."""
+    _decider(request)
+    day = _month(year, month)
+    content = export.month_zip(day)
+    if content is None:
+        raise Http404
+    response = HttpResponse(content, content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="abrechnung-{day:%Y-%m}.zip"'
     return response
 
 

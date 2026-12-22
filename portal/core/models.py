@@ -14,6 +14,7 @@ class Area(models.TextChoices):
     EVENTS = "events", "Termine"
     BILLING = "billing", "Abrechnung"
     PRIVACY = "privacy", "Datenschutz"
+    COMPLIANCE = "compliance", "Erklärungen und Nachweise"
     ADMIN = "admin", "Technische Verwaltung"
 
 
