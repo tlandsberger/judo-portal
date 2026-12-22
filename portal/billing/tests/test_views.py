@@ -277,3 +277,45 @@ def test_year_total_counts_submitted_and_approved_only(trainer):
     )
     assert services.year_total(member, year) == Decimal("30")
     assert services.year_total(member, year + 5) == Decimal("0")
+
+
+def approve_both(trainer, other_trainer, head):
+    for user in (trainer, other_trainer):
+        set_rate(user)
+        make_shift(user, month_ago() + timedelta(days=2))
+        services.approve(services.submit(events.own_member(user), month_ago(), user), head)
+
+
+def test_zip_contains_pdfs_and_csv(client, trainer, other_trainer, head):
+    import io
+    import zipfile
+
+    from portal.billing import export
+
+    approve_both(trainer, other_trainer, head)
+    login(client, head)
+    assert "ZIP" in client.get(reverse("claim_list")).content.decode()
+    response = client.get(month_url("claim_zip", month_ago()))
+    assert response["Content-Type"] == "application/zip"
+    archive = zipfile.ZipFile(io.BytesIO(response.content))
+    month = f"{month_ago():%Y-%m}"
+    # beide heißen Trainer mit Nachnamen: der zweite Name bekommt eine Nummer
+    assert sorted(archive.namelist()) == [
+        f"abrechnung-{month}-trainer-2.pdf",
+        f"abrechnung-{month}-trainer.pdf",
+        f"abrechnung-{month}.csv",
+    ]
+    assert archive.read(f"abrechnung-{month}.csv").decode("utf-8") == export.month_csv(month_ago())
+    assert archive.read(f"abrechnung-{month}-trainer.pdf").startswith(b"%PDF")
+
+
+def test_zip_rights_and_empty_month(client, trainer, head):
+    set_rate(trainer)
+    make_shift(trainer, month_ago() + timedelta(days=2))
+    claim = services.submit(events.own_member(trainer), month_ago(), trainer)
+    login(client, trainer)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 403
+    login(client, head)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 404  # nur eingereicht
+    services.approve(claim, head)
+    assert client.get(month_url("claim_zip", month_ago())).status_code == 200
