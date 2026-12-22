@@ -120,7 +120,7 @@ def _requirement_text(row: Requirement) -> tuple[str, str]:
     if row.state == "expired":
         return "Nachweis abgelaufen", f"„{name}“ ist abgelaufen. Bitte reiche einen neuen ein."
     if row.template.cycle == Cycle.YEARLY and not is_proof:
-        return "Läuft bald ab", f"Bitte gib „{name}“ für {row.year} ab."
+        return "Bald fällig", f"Bitte gib „{name}“ für {row.year} ab."
     return "Läuft bald ab", f"„{name}“ läuft am {row.due:%d.%m.%Y} ab."
 
 
