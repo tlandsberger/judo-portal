@@ -1,0 +1,19 @@
+{% extends "layouts/page.html" %}
+{% block title %}{% if decided %}Ergebnis korrigieren{% else %}Ergebnis eintragen{% endif %} – {{ tournament.title }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{{ back_url }}{% endblock %}
+{% block back_label %}{% if back == "results" %}Zu den Ergebnissen{% else %}Zum Kampfplan{% endif %}{% endblock %}
+{% block heading %}{% if decided %}Ergebnis korrigieren{% else %}Ergebnis eintragen{% endif %}{% endblock %}
+{% block intro %}{{ match.group.name }} · {{ label }}{% if match.mat %} · Matte {{ match.mat }}{% endif %}{% if decided %}. Korrigieren geht nur, solange kein Folgekampf ein Ergebnis hat.{% endif %}{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  <p><span class="text-base-content/70">Weiß</span> <strong>{{ match.white }}</strong>{% if match.white.club %} <span class="text-base-content/70">({{ match.white.club }})</span>{% endif %}
+    · <span class="text-base-content/70">Blau</span> <strong>{{ match.blue }}</strong>{% if match.blue.club %} <span class="text-base-content/70">({{ match.blue.club }})</span>{% endif %}</p>
+  {% if match.friendly %}<p><span class="badge badge-ghost">Freundschaftskampf</span> <span class="text-sm text-base-content/70">zählt nicht für die Platzierung.</span></p>{% endif %}
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    <input type="hidden" name="back" value="{{ back }}">
+    {{ form }}
+    <div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{{ back_url }}">Abbrechen</a></div>
+  </form>
+</div></div>
+{% endblock %}

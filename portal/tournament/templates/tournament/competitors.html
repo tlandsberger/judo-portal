@@ -1,0 +1,41 @@
+{% extends "layouts/page.html" %}
+{% block title %}Wettkämpfer – {{ tournament.title }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Wettkämpfer{% endblock %}
+{% block intro %}{{ competitors|length }} Wettkämpfer. Übernehmen holt die angemeldeten Teilnehmer vom Termin, schon vorhandene bleiben unverändert.{% endblock %}
+{% block primary %}<button type="submit" form="uebernehmen" class="btn btn-primary"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Übernehmen</button>{% endblock %}
+{% block more %}<li><a href="{% url 'tournament_competitor_add' tournament.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Nachmelden</a></li>{% endblock %}
+{% block more_forms %}{% endblock %}
+{% block page %}
+<form id="uebernehmen" method="post" action="{% url 'tournament_competitors_sync' tournament.pk %}" hidden>{% csrf_token %}</form>
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-3">
+  {% if competitors %}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <caption class="sr-only">Wettkämpfer des Turniers</caption>
+      <thead class="text-base-content/70"><tr><th scope="col">Name</th><th scope="col">Verein</th><th scope="col">Jahrgang</th><th scope="col">Geschlecht</th><th scope="col">Gewicht</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Aktionen</span></th></tr></thead>
+      <tbody>
+      {% for c in competitors %}
+        <tr>
+          <th scope="row" class="font-medium"><a class="link link-hover" href="{% url 'tournament_competitor_edit' tournament.pk c.pk %}">{{ c.first_name }} {{ c.last_name }}</a>{% if c.late %} <span class="badge badge-ghost badge-sm">Nachmeldung</span>{% endif %}</th>
+          <td>{{ c.club|default:"–" }}</td>
+          <td>{{ c.birth_year|default:"–" }}</td>
+          <td>{{ c.gender_label|default:"–" }}</td>
+          <td>{% if c.weighed_kg %}{{ c.weighed_kg|floatformat:"-1" }} kg (gewogen){% elif c.reported_kg %}{{ c.reported_kg|floatformat:"-1" }} kg (gemeldet){% else %}–{% endif %}</td>
+          <td>
+            <form method="post" action="{% url 'tournament_competitor_status' tournament.pk c.pk %}" class="flex items-center gap-2">{% csrf_token %}
+              <select name="status" class="select select-sm" aria-label="Status von {{ c }}">{% for value, label in statuses %}<option value="{{ value }}"{% if value == c.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+              <button type="submit" class="btn btn-sm">Setzen</button>
+            </form>
+          </td>
+          <td class="text-right"><a class="btn btn-ghost btn-sm btn-square" href="{% url 'tournament_competitor_edit' tournament.pk c.pk %}" aria-label="{{ c }} bearbeiten"><i class="bi bi-pencil" aria-hidden="true"></i></a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="text-sm text-base-content/70">Noch keine Wettkämpfer. Übernimm die Anmeldungen vom Termin oder melde jemanden nach.</p>{% endif %}
+</div></div>
+{% endblock %}

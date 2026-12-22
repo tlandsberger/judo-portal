@@ -42,6 +42,7 @@ Cloudflare-Tunnel ─▶ Traefik (TLS) ─▶ judo-portal (Docker)
 | `portal.assistant` | KI-Assistent Uke: Chat, Werkzeuge mit den Rechten des Benutzers, Verlauf 30 Tage (ADR 0028) |
 | `portal.billing` | Übungsleiterabrechnung: Stundensätze, Monatsabrechnung, Freigabe, PDF (auch per Mail), CSV und ZIP (ADR 0014, 0038) |
 | `portal.compliance` | Erklärungen und Nachweise für Übungsleiter: Vorlagen mit Textversionen, Abgaben, Prüfung, Führungszeugnis-Vermerk, Erinnerungen, Aufbewahrung (ADR 0037) |
+| `portal.tournament` | Turniermanagement (Stufe 1): Turnier je Termin mit Schnappschüssen der Wettkämpfer, Klassen mit DJB-Vorlage, Wiegen, Gruppenbildung als Kostenfunktion, Kampfsysteme (Pool, vorgepooltes K.-o., Doppel-K.-o.), Kampfplan auf Matten, Ergebnisse und Excel, Geräte koppeln per QR-Code oder Einmalcode. Kennt `portal.events` und `portal.members` nur über `source.py` (ADR 0036) |
 
 Texte von allauth (und anderen Paketen) in Du-Form und mit unseren Begriffen kommen aus eigenen Übersetzungen in
 `portal/locale/` (`LOCALE_PATHS`); allauth selbst bleibt unverändert.

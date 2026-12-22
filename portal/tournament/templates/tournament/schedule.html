@@ -1,0 +1,65 @@
+{% extends "layouts/page.html" %}
+{% block title %}Kampfplan – {{ tournament.title }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Kampfplan{% endblock %}
+{% block intro %}Jede Gruppe kämpft auf einer Matte. Die Reihenfolge lässt Wettkämpfern Zeit zum Ausruhen (Pause in den Einstellungen). Noch nicht feststehende Kämpfe stehen am Ende der Matte.{% endblock %}
+{% block primary %}<button type="submit" form="verteilen" class="btn btn-primary"><i class="bi bi-distribute-vertical" aria-hidden="true"></i> Matten verteilen</button>{% endblock %}
+{% block more %}<li><a href="{% url 'tournament_results' tournament.pk %}"><i class="bi bi-trophy" aria-hidden="true"></i> Ergebnisse</a></li><li><button type="submit" form="ordnen"><i class="bi bi-sort-numeric-down" aria-hidden="true"></i> Neu ordnen</button></li>{% endblock %}
+{% block page %}
+<form id="verteilen" method="post" action="{% url 'tournament_schedule' tournament.pk %}" hidden>{% csrf_token %}<input type="hidden" name="action" value="assign"></form>
+<form id="ordnen" method="post" action="{% url 'tournament_schedule' tournament.pk %}" hidden>{% csrf_token %}<input type="hidden" name="action" value="order"></form>
+{% if unassigned %}
+<div class="alert alert-soft alert-error mb-4" role="alert"><span>Ohne Matte: {% for g in unassigned %}{{ g.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Wähle „Matten verteilen“ oder ordne die Gruppe unten einer Matte zu.</span></div>
+{% endif %}
+<div class="mb-6 grid gap-4 md:grid-cols-2{% if mats|length > 2 %} xl:grid-cols-3{% endif %}">
+  {% for mat in mats %}
+  <section class="card bg-base-100 shadow-sm" aria-labelledby="mat-{{ mat.number }}-title">
+    <div class="card-body gap-3">
+      <h2 class="card-title" id="mat-{{ mat.number }}-title">Matte {{ mat.number }}</h2>
+      {% if mat.queue %}<p class="text-sm text-base-content/70">{{ mat.queue|length }} Kämpfe, etwa {{ mat.minutes }} Minuten</p>{% endif %}
+      <ol class="flex flex-col gap-2" aria-label="Kämpfe auf Matte {{ mat.number }}">
+        {% for m in mat.queue %}
+        <li class="rounded-box border border-base-300 p-2 text-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge badge-neutral" title="Reihenfolge">{{ m.order|default:"–" }}</span>
+            <span class="text-base-content/70">{{ m.group.name }}</span>
+            {% if m.friendly %}<span class="badge badge-ghost">Freundschaftskampf</span>{% endif %}
+            {% if m.note %}<span class="badge badge-soft badge-error">{{ m.note }}</span>{% endif %}
+          </div>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <p><span class="text-base-content/70">Weiß</span> <strong>{{ m.white|default:"offen" }}</strong>{% if m.white.club %} <span class="text-base-content/70">({{ m.white.club }})</span>{% endif %} · <span class="text-base-content/70">Blau</span> <strong>{{ m.blue|default:"offen" }}</strong>{% if m.blue.club %} <span class="text-base-content/70">({{ m.blue.club }})</span>{% endif %}</p>
+            {% if m.status == "ready" %}<a class="btn btn-sm ml-auto" href="{% url 'tournament_result' tournament.pk m.pk %}" aria-label="Ergebnis eintragen: {{ m.white }} gegen {{ m.blue }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> Ergebnis</a>{% endif %}
+          </div>
+        </li>
+        {% empty %}<li class="text-sm text-base-content/70">Keine offenen Kämpfe.</li>{% endfor %}
+      </ol>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% if groups %}
+<section class="card bg-base-100 shadow-sm" aria-labelledby="mats-groups-title">
+  <div class="card-body gap-3">
+    <h2 class="card-title" id="mats-groups-title">Gruppen und Matten</h2>
+    <ul class="flex flex-col gap-2">
+      {% for g in groups %}
+      <li>
+        <form method="post" action="{% url 'tournament_schedule' tournament.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="action" value="set_mat">
+          <input type="hidden" name="group" value="{{ g.pk }}">
+          <span class="min-w-40 font-medium">{{ g.name }}</span>
+          <select name="mat" class="select select-sm w-auto" aria-label="Matte von {{ g.name }}">
+            {% if g.mat is None %}<option value="" disabled selected>Keine Matte</option>{% endif %}
+            {% for n in mat_numbers %}<option value="{{ n }}"{% if n == g.mat %} selected{% endif %}>Matte {{ n }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm">Zuordnen</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

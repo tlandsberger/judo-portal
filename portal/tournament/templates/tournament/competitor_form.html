@@ -1,0 +1,15 @@
+{% extends "layouts/page.html" %}
+{% block title %}{% if competitor %}{{ competitor }} bearbeiten{% else %}Nachmelden{% endif %} – {{ tournament.title }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'tournament_competitors' tournament.pk %}{% endblock %}
+{% block back_label %}Zu den Wettkämpfern{% endblock %}
+{% block heading %}{% if competitor %}{{ competitor }} bearbeiten{% else %}Nachmelden{% endif %}{% endblock %}
+{% block intro %}{% if competitor %}Jede Änderung steht im Protokoll des Turniers.{% else %}Für Wettkämpfer, die nicht am Termin angemeldet waren.{% endif %}{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  <form method="post" class="flex flex-col gap-4">{% csrf_token %}
+    {{ form }}
+    <div class="action-bar"><button type="submit" class="btn btn-primary">Speichern</button><a class="btn" href="{% url 'tournament_competitors' tournament.pk %}">Abbrechen</a></div>
+  </form>
+</div></div>
+{% endblock %}

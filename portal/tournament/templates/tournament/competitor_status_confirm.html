@@ -1,0 +1,16 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ competitor }}: {{ label }} – {{ tournament.title }}{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block back_url %}{% url 'tournament_competitors' tournament.pk %}{% endblock %}
+{% block back_label %}Zu den Wettkämpfern{% endblock %}
+{% block heading %}{{ competitor }}: {{ label }}?{% endblock %}
+{% block page %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-4">
+  <div class="alert alert-soft alert-error" role="alert"><i class="bi bi-exclamation-triangle text-lg" aria-hidden="true"></i><span>Wirklich? Offene Kämpfe gehen an die Gegner (Fusen-gachi oder Kiken). Das lässt sich nicht zurücknehmen.</span></div>
+  <form method="post" action="{% url 'tournament_competitor_status' tournament.pk competitor.pk %}">{% csrf_token %}
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="confirm" value="1">
+    <div class="action-bar"><button type="submit" class="btn btn-primary">{{ label }}</button><a class="btn" href="{% url 'tournament_competitors' tournament.pk %}">Abbrechen</a></div>
+  </form>
+</div></div>
+{% endblock %}

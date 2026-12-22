@@ -1,0 +1,33 @@
+{# Reihung von Hand bei Gleichstand; erwartet ranking, group, tournament, back #}
+<div class="flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
+  <p class="font-medium">Reihung festlegen</p>
+  <p class="text-base-content/70">{{ ranking.hint }}.</p>
+  {% for block in ranking.blocks %}
+  <form method="post" action="{% url 'tournament_ranking' tournament.pk group.pk %}" class="flex flex-col gap-2">{% csrf_token %}
+    <input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="action" value="set">
+    <ul class="flex flex-col gap-1">
+      {% for row in block.competitors %}
+      <li class="flex items-center gap-2">
+        <input type="hidden" name="competitor" value="{{ row.competitor.pk }}">
+        <select name="place_{{ row.competitor.pk }}" class="select select-sm w-auto" aria-label="Platz von {{ row.competitor }}">
+          {% for p in block.places %}<option value="{{ p }}"{% if p == row.place %} selected{% endif %}>{{ p }}.</option>{% endfor %}
+        </select>
+        <span>{{ row.competitor }}{% if row.competitor.club %} <span class="text-base-content/70">({{ row.competitor.club }})</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="submit" class="btn btn-sm">Reihung festlegen</button>
+      {% if block.set %}<span class="badge badge-ghost badge-sm">festgelegt</span>{% endif %}
+    </div>
+  </form>
+  {% endfor %}
+  {% if ranking.manual %}
+  <form method="post" action="{% url 'tournament_ranking' tournament.pk group.pk %}">{% csrf_token %}
+    <input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="action" value="clear">
+    <button type="submit" class="btn btn-sm btn-ghost">Reihung aufheben</button>
+  </form>
+  {% endif %}
+</div>

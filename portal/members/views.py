@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from portal.accounts import services as accounts
 from portal.accounts.permissions import MANAGE_USERS, role_required
 from portal.core import audit, ordering, usage
+from portal.tournament import services as tournaments
 
 from . import child_access, csv_import, services
 from .forms import AccessForm, ChildAccessForm, ImportForm, InterestForm, MemberForm, SelfServiceForm
@@ -56,6 +57,7 @@ def member_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "access_form": AccessForm(kinds=kinds, member=member) if kinds else None,
         "changes": audit.entries(member_id=member.pk)[:10],
         "can_manage_users": request.user.has_role(*MANAGE_USERS),  # type: ignore[union-attr]
+        "tournament_places": tournaments.placements_for_member(member.pk),
     }
     return render(request, "members/member_detail.html", context)
 
@@ -240,7 +242,12 @@ def my_data(request: HttpRequest) -> HttpResponse:
 def my_member(request: HttpRequest, pk: int) -> HttpResponse:
     member = _own_member(request, pk)
     several = len(services.effective_links(request.user)) > 1
-    context = {"member": member, "several": several, "own_access": child_access.state(request.user, member)}
+    context = {
+        "member": member,
+        "several": several,
+        "own_access": child_access.state(request.user, member),
+        "tournament_places": tournaments.placements_for_member(member.pk),
+    }
     return render(request, "members/my_member.html", context)
 
 

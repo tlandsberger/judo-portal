@@ -1,0 +1,33 @@
+{% extends "layouts/page.html" %}
+{% block title %}Geräte – {{ tournament.title }}{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Geräte{% endblock %}
+{% block intro %}Handys und Tablets für das Turnier koppelst du mit einem QR-Code oder einem Einmalcode. Jeder Code gilt 10 Minuten und nur einmal.{% endblock %}
+{% block primary %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="task" value="scale"><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Waage hinzufügen</button></form>
+{% endblock %}
+{% block page %}
+{% for item in pending %}
+<div class="card mb-4 bg-base-100 shadow-sm"><div class="card-body items-center gap-3 text-center">
+  <h2 class="card-title">{{ item.device.label }} koppeln</h2>
+  <p class="text-sm text-base-content/70">Scanne den QR-Code mit dem Gerät oder öffne <span class="font-mono">{{ pair_page }}</span> und gib den Code ein.</p>
+  <img src="{% url 'tournament_device_qr' tournament.pk item.device.pk 'svg' %}" alt="QR-Code zum Koppeln von {{ item.device.label }}" class="h-56 w-56 rounded-box bg-white p-2">
+  <p class="font-mono text-4xl font-bold tracking-widest" aria-label="Einmalcode {{ item.code }}">{{ item.code }}</p>
+  <p class="text-sm text-base-content/70">Gültig bis {{ item.device.code_expires_at|date:"H:i" }} Uhr.</p>
+</div></div>
+{% endfor %}
+<div class="card bg-base-100 shadow-sm"><div class="card-body gap-3">
+  <h2 class="card-title">Gekoppelte Geräte</h2>
+  {% if paired %}
+  <ul class="flex flex-col gap-2">
+    {% for device in paired %}
+    <li class="flex flex-wrap items-center justify-between gap-2">
+      <span><strong>{{ device.label }}</strong> · gekoppelt {{ device.paired_at|date:"d.m. H:i" }} · gültig bis {{ device.valid_until|date:"d.m. H:i" }}{% if device.valid_until <= now %} <span class="badge badge-ghost">abgelaufen</span>{% endif %}</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="device" value="{{ device.pk }}"><button type="submit" class="btn btn-sm">Entziehen</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-sm text-base-content/70">Noch kein Gerät gekoppelt.</p>{% endif %}
+</div></div>
+{% endblock %}

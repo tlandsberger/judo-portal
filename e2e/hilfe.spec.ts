@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { ADMIN_STATE, freshNotificationPermission, loginWithPassword } from "./helpers";
+import { ADMIN_STATE, freshNotificationPermission, loginWithPassword, moreAction } from "./helpers";
 
 /**
  * Screenshots für die Hilfe im Portal (ADR 0016). Läuft als eigenes Projekt nach allen anderen Tests und nutzt deren
@@ -67,6 +67,16 @@ function lastMonthPath(): string {
 function yesterdayMonthPath(): string {
   const day = new Date(Date.now() - 24 * 3600 * 1000);
   return `/abrechnung/${day.getFullYear()}/${day.getMonth() + 1}/`;
+}
+
+/** Übersicht des Turniers, das e2e/turnier.spec.ts angelegt hat (Veranstaltung → Termin → „Turnier öffnen“). */
+async function openTournament(page: Page, subpage?: RegExp | string) {
+  await page.goto("/veranstaltungen/");
+  await page.getByRole("link", { name: "Kreisturnier E2E" }).first().click();
+  await page.getByRole("link", { name: /10:00–16:00 Uhr/ }).first().click();
+  await moreAction(page, "link", "Turnier öffnen");
+  await expect(page.getByRole("heading", { level: 1, name: "Kreisturnier E2E" })).toBeVisible();
+  if (subpage) await page.getByRole("link", { name: subpage }).first().click();
 }
 
 test("Screenshots für die Hilfe", async ({ browser }) => {
@@ -191,5 +201,25 @@ test("Screenshots für die Hilfe", async ({ browser }) => {
   await shoot(browser, ADMIN_STATE, "protokoll", async (page) => {
     await page.goto("/protokoll/");
     await expect(page.getByRole("heading", { level: 1, name: "Protokoll" })).toBeVisible();
+  });
+  await shoot(browser, ADMIN_STATE, "turnier-uebersicht", async (page) => {
+    await openTournament(page);
+  });
+  await shoot(browser, ADMIN_STATE, "turnier-geraete", async (page) => {
+    await openTournament(page, /Geräte/);
+    await page.getByRole("button", { name: "Waage hinzufügen" }).click();
+    await expect(page.getByText("Gerät angelegt.")).toBeVisible();
+  });
+  await shoot(browser, ADMIN_STATE, "turnier-gruppen", async (page) => {
+    await openTournament(page, /Gruppen/);
+    await expect(page.getByRole("heading", { level: 1, name: "Gruppen" })).toBeVisible();
+  });
+  await shoot(browser, ADMIN_STATE, "turnier-kampfplan", async (page) => {
+    await openTournament(page, /Kampfplan/);
+    await expect(page.getByRole("heading", { level: 1, name: "Kampfplan" })).toBeVisible();
+  });
+  await shoot(browser, ADMIN_STATE, "turnier-ergebnisse", async (page) => {
+    await openTournament(page, /Ergebnisse/);
+    await expect(page.getByRole("heading", { level: 1, name: "Ergebnisse" })).toBeVisible();
   });
 });

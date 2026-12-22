@@ -1,0 +1,21 @@
+{% extends "layouts/page.html" %}
+{% load static %}
+{% block title %}Gruppen – {{ tournament.title }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block back_url %}{% url 'tournament_overview' tournament.pk %}{% endblock %}
+{% block back_label %}Zum Turnier{% endblock %}
+{% block heading %}Gruppen{% endblock %}
+{% block intro %}Der Vorschlag ersetzt alle Gruppen, die nicht festgehalten sind und noch keine Kämpfe haben. Ziehe Wettkämpfer zwischen den Karten oder wähle „In Gruppe …“.{% endblock %}
+{% block primary %}<button type="submit" form="vorschlag" class="btn btn-primary"><i class="bi bi-magic" aria-hidden="true"></i> Vorschlag übernehmen</button>{% endblock %}
+{% block page %}
+<form id="vorschlag" method="post" action="{% url 'tournament_groups' tournament.pk %}" hidden>{% csrf_token %}</form>
+<div id="groups" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-move-url="{% url 'tournament_move' tournament.pk %}">
+  {% for card in cards %}{% include "tournament/_group_card.html" %}{% endfor %}
+  {% with card=unassigned %}{% include "tournament/_group_card.html" %}{% endwith %}
+</div>
+<p id="groups-status" class="sr-only" role="status"></p>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
+<script src="{% static 'js/tournament-groups.js' %}"></script>
+{% endblock %}
